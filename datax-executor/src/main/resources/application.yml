@@ -5,10 +5,9 @@ server:
 
 # log config
 logging:
-  config: classpath:logback.xml
   file:
-    path: ${data.path:./data}/applogs/executor/jobhandler
-  #path: ./data/applogs/executor/jobhandler
+    path: ${log.path:${data.path:./data}/applogs/executor}
+  #path: ./data/applogs/executor
 
 datax:
   job:

@@ -83,9 +83,9 @@ mybatis-plus:
 # 配置mybatis-plus打印sql日志
 logging:
   file:
-    path: ${data.path:./data}/applogs/admin
+    path: ${log.path:${data.path:./data}/applogs/admin}
   level:
-    com.wugui.datax.admin.mapper: error
+    com.wugui.datax.admin.mapper: warn
 
 #datax-job, access token
 datax:

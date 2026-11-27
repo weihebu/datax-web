@@ -144,7 +144,7 @@ public class JobScheduleHelper {
 
                     } catch (Exception e) {
                         if (!scheduleThreadToStop) {
-                            logger.error(">>>>>>>>>>> datax-web, JobScheduleHelper#scheduleThread error:{}", e);
+                            logger.error(">>>>>>>>>>> datax-web, JobScheduleHelper#scheduleThread error", e);
                         }
                     } finally {
 
@@ -247,7 +247,7 @@ public class JobScheduleHelper {
                     }
                 } catch (Exception e) {
                     if (!ringThreadToStop) {
-                        logger.error(">>>>>>>>>>> datax-web, JobScheduleHelper#ringThread error:{}", e);
+                        logger.error(">>>>>>>>>>> datax-web, JobScheduleHelper#ringThread error", e);
                     }
                 }
 

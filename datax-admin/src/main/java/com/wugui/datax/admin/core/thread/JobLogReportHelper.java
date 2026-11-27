@@ -89,7 +89,7 @@ public class JobLogReportHelper {
 
                     } catch (Exception e) {
                         if (!toStop) {
-                            logger.error(">>>>>>>>>>> datax-web, job log report thread error:{}", e);
+                            logger.error(">>>>>>>>>>> datax-web, job log report thread error", e);
                         }
                     }
 

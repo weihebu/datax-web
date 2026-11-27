@@ -3,6 +3,8 @@ package com.wugui.datax.admin.util;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -22,6 +24,8 @@ import java.util.Map.Entry;
  * @since 2019/6/15
  */
 public class ServletUtils {
+
+    private static final Logger logger = LoggerFactory.getLogger(ServletUtils.class);
 
     public static final String DEFAULT_PARAMS_PARAM = "params";        // 登录扩展参数（JSON字符串）优先级高于扩展参数前缀
     public static final String DEFAULT_PARAM_PREFIX_PARAM = "param_";    // 扩展参数前缀
@@ -189,7 +193,7 @@ public class ServletUtils {
             response.setCharacterEncoding("utf-8");
             response.getWriter().print(string);
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.error("Failed to render response string", e);
         }
         return null;
     }

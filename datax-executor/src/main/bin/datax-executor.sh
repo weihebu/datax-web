@@ -66,11 +66,12 @@ if [ $? -ne 0 ]; then
 fi
 
 if [[ ! ${SERVICE_LOG_PATH} ]]; then
-    SERVICE_LOG_PATH=${BIN}/../logs
+    SERVICE_LOG_PATH=${WEB_LOG_PATH:-${BIN}/../logs}
 fi
+mkdir -p "${SERVICE_LOG_PATH}"
 
 if [[ ! ${SERVICE_CONF_PATH} ]]; then
-    SERVICE_CONF_PATH=${BIN}/../conf
+    SERVICE_CONF_PATH=${WEB_CONF_PATH:-${BIN}/../conf}
 fi
 
 if [[ ! ${DATA_PATH} ]]; then
@@ -118,13 +119,13 @@ CLASSPATH=${LIB_PATH}"/*:"${SERVICE_CONF_PATH}":."
 if [ ${REMOTE_DEBUG_SWITCH} == true ]; then
     JAVA_OPTS=${JAVA_OPTS}" -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:${REMOTE_DEBUG_PORT}"
 fi
-JAVA_OPTS=${JAVA_OPTS}" -XX:HeapDumpPath="${SERVICE_LOG_PATH}" -Dlog.path="${SERVICE_LOG_PATH}
+JAVA_OPTS=${JAVA_OPTS}" -XX:HeapDumpPath="${SERVICE_LOG_PATH}" -Dlog.path="${SERVICE_LOG_PATH}" -Dlogging.console.threshold="${CONSOLE_LOG_THRESHOLD:-OFF}
 JAVA_OPTS=${JAVA_OPTS}" -Duser.dir="${USER_DIR}
 JAVA_OPTS=${JAVA_OPTS}" -Dserver.port="${SERVER_PORT}" -Ddata.path="${DATA_PATH}" -Dexecutor.port="${EXECUTOR_PORT}" -Djson.path="${JSON_PATH}" -Dpython.path="${PYTHON_PATH}" -Ddatax.admin.port="${DATAX_ADMIN_PORT}
 if [ "x"${PID_FILE_PATH} != "x" ]; then
   JAVA_OPTS=${JAVA_OPTS}" -Dpid.file="${PID_FILE_PATH}
 fi
-JAVA_OPTS=${JAVA_OPTS}" -Dlogging.config="${SERVICE_CONF_PATH}"/logback.xml"
+JAVA_OPTS=${JAVA_OPTS}" -Dlogging.config="${SERVICE_CONF_PATH}"/logback-spring.xml"
 JAVA_OPTS=${JAVA_OPTS}" -classpath "${CLASSPATH}
 
 if [ "x${JAVA_HOME}" != "x" ]; then
@@ -196,7 +197,7 @@ start_m(){
         exit 0
     fi
     LOG INFO ${EXE_JAVA}
-    nohup ${EXE_JAVA} >${SHELL_LOG} 2>&1 &
+    nohup ${EXE_JAVA} >>${SHELL_LOG} 2>&1 &
     LOG INFO "Waiting ${FRIEND_NAME} to start complete ..."
     wait_for_startup 20
     if [ $? -eq 0 ]; then

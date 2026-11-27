@@ -325,4 +325,34 @@ public class DataXAdminUpgradeTest {
         Assertions.assertEquals(1, jobUserMapper.getUsersByIds(new String[]{"1"}).size());
         Assertions.assertEquals(Collections.singletonList("admin").size(), 1);
     }
+
+    @Test
+    public void testLogbackSpringConfigurationAndRollingPolicy() {
+        ch.qos.logback.classic.LoggerContext context =
+                (ch.qos.logback.classic.LoggerContext) org.slf4j.LoggerFactory.getILoggerFactory();
+        Assertions.assertEquals("admin", context.getName());
+
+        long errorStatuses = context.getStatusManager().getCopyOfStatusList().stream()
+                .filter(s -> s.getLevel() == ch.qos.logback.core.status.Status.ERROR)
+                .count();
+        Assertions.assertEquals(0L, errorStatuses);
+
+        ch.qos.logback.classic.Logger rootLogger =
+                context.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        ch.qos.logback.core.rolling.RollingFileAppender<?> fileAppender =
+                (ch.qos.logback.core.rolling.RollingFileAppender<?>) rootLogger.getAppender("file");
+        Assertions.assertNotNull(fileAppender);
+        Assertions.assertTrue(fileAppender.getFile().endsWith("/datax-admin-test-logs/datax-admin.log"),
+                "Unexpected active log file: " + fileAppender.getFile());
+
+        Assertions.assertInstanceOf(ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy.class,
+                fileAppender.getRollingPolicy());
+        ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy<?> rollingPolicy =
+                (ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy<?>) fileAppender.getRollingPolicy();
+        Assertions.assertTrue(rollingPolicy.getFileNamePattern().endsWith("/datax-admin.%d{yyyy-MM-dd}.%i.log.gz"),
+                "Unexpected rolling pattern: " + rollingPolicy.getFileNamePattern());
+
+        // Verify early /tmp/datax-admin.log race condition no longer happens
+        Assertions.assertFalse(new java.io.File("/tmp/datax-admin.log").exists());
+    }
 }

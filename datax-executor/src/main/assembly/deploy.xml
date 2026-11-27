@@ -30,7 +30,7 @@
         <fileSet>
             <directory>./src/main/resources</directory>
             <includes>
-                <include>logback.xml</include>
+                <include>logback-spring.xml</include>
                 <include>application.yml</include>
             </includes>
             <outputDirectory>datax-executor/conf</outputDirectory>

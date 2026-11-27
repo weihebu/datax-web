@@ -9,6 +9,8 @@ import org.apache.hadoop.hbase.CellUtil;
 import org.apache.hadoop.hbase.HBaseConfiguration;
 import org.apache.hadoop.hbase.TableName;
 import org.apache.hadoop.hbase.client.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +21,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class HBaseQueryTool {
+
+    private static final Logger logger = LoggerFactory.getLogger(HBaseQueryTool.class);
 
     private final Configuration conf = HBaseConfiguration.create();
     private final ExecutorService pool = Executors.newScheduledThreadPool(2);
@@ -62,7 +66,7 @@ public class HBaseQueryTool {
                 connection.close();
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.error("Failed to close HBase resources", e);
         }
     }
 

@@ -111,13 +111,13 @@ SERVER_NAME_SIMPLE=${SERVER_NAME/datax-/}
 LOG_PATH=${BIN}/../logs
 if [ "x${BASE_LOG_DIR}" != "x" ]; then
     LOG_PATH=${BASE_LOG_DIR}/${SERVER_NAME_SIMPLE}
-    sed -ri "s![#]?(WEB_LOG_PATH=)\S*!\1${LOG_PATH}!g" ${ENV_FILE_PATH}
+    sed -ri "s![#]?(SERVICE_LOG_PATH=)\S*!\1${LOG_PATH}!g" ${ENV_FILE_PATH}
 fi
 
 CONF_PATH=${BIN}/../conf
 if [ "x${BASE_CONF_DIR}" != "x" ]; then
   CONF_PATH=${BASE_CONF_DIR}/${SERVER_NAME_SIMPLE}
-  sed -ri "s![#]?(WEB_CONF_PATH=)\S*!\1${CONF_PATH}!g" ${ENV_FILE_PATH}
+  sed -ri "s![#]?(SERVICE_CONF_PATH=)\S*!\1${CONF_PATH}!g" ${ENV_FILE_PATH}
 fi
 
 DATA_PATH=${BIN}/../data
@@ -142,5 +142,5 @@ if [ "x${BASE_CONF_DIR}" != "x" ]; then
   LOG INFO "\033[1m Start to copy configuration file/directory\033[0m"
   # Copy the configuration file
   copy_replace application.yml
-  copy_replace logback.xml
+  copy_replace logback-spring.xml
 fi
