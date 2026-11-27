@@ -1,17 +1,19 @@
 package com.wugui.datax.admin.tool.query;
 
 import com.wugui.datax.admin.entity.JobDatasource;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+@Disabled("Requires external PostgreSQL database")
 public class PostgresqlQueryToolTest {
 
     private BaseQueryTool queryTool;
     private JobDatasource jdbcDatasource;
 
-    @Before
+    @BeforeEach
     public void before() {
         genDs();
         queryTool = QueryToolFactory.getByDbType(jdbcDatasource);
@@ -34,7 +36,7 @@ public class PostgresqlQueryToolTest {
 
     @Test
     public void getTableColumns() {
-        List<String> tableNames = queryTool.getColumnNames("BD_EMR_TYPE",jdbcDatasource.getJdbcDriverClass());
+        List<String> tableNames = queryTool.getColumnNames("BD_EMR_TYPE", jdbcDatasource.getJdbcDriverClass());
         tableNames.forEach(System.out::println);
     }
 

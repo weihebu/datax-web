@@ -1,17 +1,29 @@
 package com.wugui.datax.executor.test;
 
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import com.wugui.datax.executor.DataXExecutorApplication;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.context.ApplicationContext;
 
-@RunWith(SpringRunner.class)
-@SpringBootTest
+@SpringBootTest(
+        classes = DataXExecutorApplication.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "datax.job.admin.addresses=",
+                "datax.job.executor.port=29999",
+                "datax.job.executor.logpath=${java.io.tmpdir}/datax-executor-boot-test"
+        }
+)
 public class DataXExecutorExampleBootApplicationTests {
 
-	@Test
-	public void test() {
+    @Autowired
+    private ApplicationContext applicationContext;
 
-	}
+    @Test
+    public void contextLoads() {
+        Assertions.assertNotNull(applicationContext);
+    }
 
 }

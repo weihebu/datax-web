@@ -10,11 +10,13 @@ import com.wugui.datax.admin.util.PageUtils;
 import com.wugui.datax.admin.util.ServletUtils;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 基础参数辅助类
@@ -46,16 +48,17 @@ public class BaseForm {
     public BaseForm() {
         try {
             HttpServletRequest request = ServletUtils.getRequest();
-            Enumeration<String> params = request.getParameterNames();
-            while (params.hasMoreElements()) {
-                String name = params.nextElement();
-                String value = StrUtil.trim(request.getParameter(name));
-                this.set(name, URLDecoder.decode(value, "UTF-8"));
+            if (request != null) {
+                Enumeration<String> params = request.getParameterNames();
+                while (params.hasMoreElements()) {
+                    String name = params.nextElement();
+                    String value = StrUtil.trim(request.getParameter(name));
+                    this.set(name, URLDecoder.decode(value, StandardCharsets.UTF_8));
+                }
+                this.parsePagingQueryParams();
             }
-            this.parsePagingQueryParams();
         } catch (Exception e) {
-            e.printStackTrace();
-            log.error("BaseControlForm initialize parameters setting error：" + e);
+            log.error("BaseControlForm initialize parameters setting error", e);
         }
     }
 
@@ -65,7 +68,7 @@ public class BaseForm {
      * @return
      */
     public Long getPageNo() {
-        String pageNum = StrUtil.toString(this.get("current"));
+        String pageNum = Objects.toString(this.get("current"), "");
         if (!StrUtil.isEmpty(pageNum) && NumberUtil.isNumber(pageNum)) {
             this.current = Long.parseLong(pageNum);
         }
@@ -78,7 +81,7 @@ public class BaseForm {
      * @return
      */
     public Long getPageSize() {
-        String pageSize = StrUtil.toString(this.get("size"));
+        String pageSize = Objects.toString(this.get("size"), "");
 
         if (StrUtil.isNotEmpty(pageSize) && NumberUtil.isNumber(pageSize) && !"null".equalsIgnoreCase(pageSize)) {
             this.size = Long.parseLong(pageSize);
@@ -116,7 +119,7 @@ public class BaseForm {
      * @return String
      */
     public String getString(String key) {
-        return StrUtil.toString(get(key));
+        return Objects.toString(get(key), "");
     }
 
     /**
@@ -125,7 +128,7 @@ public class BaseForm {
      * @return
      */
     public String getSort() {
-        return StrUtil.toString(this.values.get("sort"));
+        return Objects.toString(this.values.get("sort"), "");
     }
 
     /**
@@ -134,7 +137,7 @@ public class BaseForm {
      * @return
      */
     public String getOrder() {
-        return StrUtil.toString(this.values.get("order"));
+        return Objects.toString(this.values.get("order"), "");
     }
 
     /**
@@ -143,12 +146,13 @@ public class BaseForm {
      * @return
      */
     public String getOrderby() {
-        return StrUtil.toString(this.values.get("orderby"));
+        return Objects.toString(this.values.get("orderby"), "");
     }
 
     /**
      * 解析出mybatis plus分页查询参数
      */
+    @SuppressWarnings({"rawtypes", "unchecked"})
     public Page getPlusPagingQueryEntity() {
         Page page = new Page();
         //如果无current，默认返回1000条数据
@@ -168,9 +172,9 @@ public class BaseForm {
      */
     public void parsePagingQueryParams() {
         // 排序字段解析
-        String orderBy = StrUtil.toString(this.get("orderby")).trim();
-        String sortName = StrUtil.toString(this.get("sort")).trim();
-        String sortOrder = StrUtil.toString(this.get("order")).trim().toLowerCase();
+        String orderBy = Objects.toString(this.get("orderby"), "").trim();
+        String sortName = Objects.toString(this.get("sort"), "").trim();
+        String sortOrder = Objects.toString(this.get("order"), "").trim().toLowerCase();
 
         if (StrUtil.isEmpty(orderBy) && !StrUtil.isEmpty(sortName)) {
             if (!sortOrder.equals("asc") && !sortOrder.equals("desc")) {
@@ -227,10 +231,10 @@ public class BaseForm {
         pageParams.forEach((k, v) -> {
             switch (k) {
                 case "ascs":
-                    queryWrapper.orderByAsc(StrUtil.toUnderlineCase(StrUtil.toString(v)));
+                    queryWrapper.orderByAsc(StrUtil.toUnderlineCase(Objects.toString(v, "")));
                     break;
                 case "descs":
-                    queryWrapper.orderByDesc(StrUtil.toUnderlineCase(StrUtil.toString(v)));
+                    queryWrapper.orderByDesc(StrUtil.toUnderlineCase(Objects.toString(v, "")));
                     break;
             }
         });

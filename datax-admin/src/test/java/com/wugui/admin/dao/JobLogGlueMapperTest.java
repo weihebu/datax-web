@@ -1,25 +1,25 @@
 package com.wugui.admin.dao;
 
+import com.wugui.datax.admin.DataXAdminApplication;
 import com.wugui.datax.admin.entity.JobLogGlue;
 import com.wugui.datax.admin.mapper.JobLogGlueMapper;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.junit4.SpringRunner;
 
-import javax.annotation.Resource;
 import java.util.Date;
 import java.util.List;
 
-@RunWith(SpringRunner.class)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Disabled("Requires external MySQL database")
+@SpringBootTest(classes = DataXAdminApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class JobLogGlueMapperTest {
 
     @Resource
     private JobLogGlueMapper jobLogGlueMapper;
 
     @Test
-    public void test(){
+    public void test() {
         JobLogGlue logGlue = new JobLogGlue();
         logGlue.setJobId(1);
         logGlue.setGlueType("1");

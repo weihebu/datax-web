@@ -1,11 +1,11 @@
 package com.wugui.datax.admin.controller;
 
-import com.baomidou.mybatisplus.extension.api.R;
+import com.wugui.datax.admin.core.api.R;
 import com.wugui.datax.admin.core.util.I18nUtil;
 import com.wugui.datax.admin.dto.DataXJsonBuildDto;
 import com.wugui.datax.admin.service.DataxJsonService;
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,18 +16,16 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Created by jingwk on 2020/05/05
  */
-
 @RestController
-@RequestMapping("api/dataxJson")
-@Api(tags = "组装datax  json的控制器")
+@RequestMapping("/api/dataxJson")
+@Tag(name = "组装datax json的控制器")
 public class DataxJsonController extends BaseController {
 
     @Autowired
     private DataxJsonService dataxJsonService;
 
-
     @PostMapping("/buildJson")
-    @ApiOperation("JSON构建")
+    @Operation(summary = "JSON构建")
     public R<String> buildJobJson(@RequestBody DataXJsonBuildDto dto) {
         String key = "system_please_choose";
         if (dto.getReaderDatasourceId() == null) {

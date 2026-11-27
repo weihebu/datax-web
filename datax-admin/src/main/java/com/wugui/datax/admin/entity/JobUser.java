@@ -1,6 +1,6 @@
 package com.wugui.datax.admin.entity;
 
-import io.swagger.annotations.ApiModelProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.util.StringUtils;
 
 /**
@@ -9,13 +9,13 @@ import org.springframework.util.StringUtils;
 public class JobUser {
 
     private int id;
-    @ApiModelProperty("账号")
+    @Schema(description = "账号")
     private String username;
-    @ApiModelProperty("密码")
+    @Schema(description = "密码")
     private String password;
-    @ApiModelProperty("角色：0-普通用户、1-管理员")
+    @Schema(description = "角色：0-普通用户、1-管理员")
     private String role;
-    @ApiModelProperty("权限：执行器ID列表，多个逗号分割")
+    @Schema(description = "权限：执行器ID列表，多个逗号分割")
     private String permission;
 
     public int getId() {
@@ -59,7 +59,7 @@ public class JobUser {
     }
 
     // plugin
-    public boolean validPermission(int jobGroup){
+    public boolean validPermission(int jobGroup) {
         if ("1".equals(this.role)) {
             return true;
         } else {

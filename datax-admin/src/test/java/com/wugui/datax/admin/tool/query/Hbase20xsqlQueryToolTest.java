@@ -3,18 +3,20 @@ package com.wugui.datax.admin.tool.query;
 import com.wugui.datax.admin.entity.JobDatasource;
 import com.wugui.datax.admin.util.JdbcConstants;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 @Slf4j
+@Disabled("Requires external Phoenix/HBase cluster")
 public class Hbase20xsqlQueryToolTest {
 
     private BaseQueryTool queryTool;
     private JobDatasource jdbcDatasource;
 
-    @Before
+    @BeforeEach
     public void before() {
         genMysqlDemo();
         queryTool = QueryToolFactory.getByDbType(jdbcDatasource);
@@ -39,11 +41,8 @@ public class Hbase20xsqlQueryToolTest {
     @Test
     public void getColumnNames() {
         List<String> columns = queryTool.getColumnNames("STOCK_SYMBOL", null);
-
         for (String column : columns) {
             System.out.println(column);
         }
     }
-
-
 }

@@ -215,7 +215,7 @@ if [ ${#MODULE_LIST[@]} -gt 0 ]; then
   fi
   for server in ${MODULE_LIST[@]}
   do
-    server_list=`ls ${RESOLVED_DIR} | grep -E "^(${server}|${server}_[0-9]+\\.[0-9]+\\.[0-9]+\\.RELEASE_[0-9]+)(\\.tar\\.gz|\\.zip|)$"`
+    server_list=`ls ${RESOLVED_DIR} | grep -E "^(${server}|${server}_[0-9]+\\.[0-9]+\\.[0-9]+(\\.RELEASE)?_[0-9]+)(\\.tar\\.gz|\\.zip|)$"`
     for _server in ${server_list}
     do
       # More better method to cut string?

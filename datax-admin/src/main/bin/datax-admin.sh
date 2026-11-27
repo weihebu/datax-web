@@ -90,7 +90,7 @@ if [[ ! ${SERVER_PORT} ]]; then
 fi
 
 if [[ ! ${JAVA_OPTS} ]]; then
-    JAVA_OPTS=" -Xms2g -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
+    JAVA_OPTS=" -Xms2g -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8 --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED"
 fi
 
 if [[ ! ${REMOTE_DEBUG_SWITCH} ]]; then
@@ -106,7 +106,7 @@ LIB_PATH=${BIN}/../lib
 USER_DIR=${BIN}/../
 CLASSPATH=${LIB_PATH}"/*:"${SERVICE_CONF_PATH}":."
 if [ ${REMOTE_DEBUG_SWITCH} == true ]; then
-    JAVA_OPTS=${JAVA_OPTS}" -Xdebug -Xrunjdwp:transport=dt_socket,server=y,suspend=n,address=${REMOTE_DEBUG_PORT}"
+    JAVA_OPTS=${JAVA_OPTS}" -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:${REMOTE_DEBUG_PORT}"
 fi
 JAVA_OPTS=${JAVA_OPTS}" -XX:HeapDumpPath="${SERVICE_LOG_PATH}" -Dlog.path="${SERVICE_LOG_PATH}
 JAVA_OPTS=${JAVA_OPTS}" -Duser.dir="${USER_DIR}

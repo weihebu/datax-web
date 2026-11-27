@@ -2,18 +2,20 @@ package com.wugui.datax.admin.tool.query;
 
 import com.wugui.datax.admin.entity.JobDatasource;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 @Slf4j
+@Disabled("Requires external Oracle database")
 public class OracleQueryToolTest {
 
     private BaseQueryTool queryTool;
     private JobDatasource jdbcDatasource;
 
-    @Before
+    @BeforeEach
     public void before() {
         genMysqlDemo();
         queryTool = QueryToolFactory.getByDbType(jdbcDatasource);
@@ -36,7 +38,7 @@ public class OracleQueryToolTest {
 
     @Test
     public void getColumnNames() {
-        List<String> columns = queryTool.getColumnNames("EMP",jdbcDatasource.getJdbcDriverClass());
+        List<String> columns = queryTool.getColumnNames("EMP", jdbcDatasource.getJdbcDriverClass());
         log.info(columns.toString());
     }
 }

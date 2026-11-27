@@ -44,7 +44,8 @@ public interface JdbcConstants {
     String ALI_ORACLE_DRIVER          = "com.alibaba.jdbc.AlibabaDriver";
 
     String MYSQL                      = "mysql";
-    String MYSQL_DRIVER               = "com.mysql.jdbc.Driver";
+    String MYSQL_DRIVER               = "com.mysql.cj.jdbc.Driver";
+    String MYSQL_DRIVER_LEGACY        = "com.mysql.jdbc.Driver";
     String MYSQL_DRIVER_6             = "com.mysql.cj.jdbc.Driver";
     String MYSQL_DRIVER_REPLICATE     = "com.mysql.jdbc.";
 
@@ -74,7 +75,7 @@ public interface JdbcConstants {
     String XUGU_DRIVER                = "com.xugu.cloudjdbc.Driver";
 
     String OCEANBASE                  = "oceanbase";
-    String OCEANBASE_DRIVER           = "com.mysql.jdbc.Driver";
+    String OCEANBASE_DRIVER           = "com.mysql.cj.jdbc.Driver";
     String INFORMIX                   = "informix";
 
     /**
@@ -115,7 +116,8 @@ public interface JdbcConstants {
     String ELASTIC_SEARCH_DRIVER      = "com.alibaba.xdriver.elastic.jdbc.ElasticDriver";
 
     String CLICKHOUSE                 = "clickhouse";
-    String CLICKHOUSE_DRIVER          = "ru.yandex.clickhouse.ClickHouseDriver";
+    String CLICKHOUSE_DRIVER          = "com.clickhouse.jdbc.ClickHouseDriver";
+    String CLICKHOUSE_DRIVER_LEGACY   = "ru.yandex.clickhouse.ClickHouseDriver";
 
     // for HBase2.X and Phoenix5.X
     String HBASE20XSQL = "hbase20xsql";

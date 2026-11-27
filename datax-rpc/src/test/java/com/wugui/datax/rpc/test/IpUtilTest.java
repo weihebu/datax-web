@@ -1,17 +1,21 @@
 package com.wugui.datax.rpc.test;
 
 import com.wugui.datax.rpc.util.IpUtil;
-
-import java.net.UnknownHostException;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 /**
  * @author xuxueli 2018-10-23
  */
 public class IpUtilTest {
 
-    public static void main(String[] args) throws UnknownHostException {
-        System.out.println(IpUtil.getIp());
-        System.out.println(IpUtil.getIpPort(8080));
+    @Test
+    public void testGetIpAndIpPort() {
+        String ip = IpUtil.getIp();
+        String ipPort = IpUtil.getIpPort(8080);
+        Assertions.assertNotNull(ip);
+        Assertions.assertFalse(ip.isBlank());
+        Assertions.assertEquals(ip + ":8080", ipPort);
     }
 
 }

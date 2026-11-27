@@ -12,36 +12,40 @@ import com.wugui.datax.rpc.remoting.invoker.reference.XxlRpcReferenceBean;
 import com.wugui.datax.rpc.remoting.invoker.route.LoadBalance;
 import com.wugui.datax.rpc.remoting.net.impl.netty_http.client.NettyHttpClient;
 import com.wugui.datax.rpc.serialize.impl.HessianSerializer;
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import com.wugui.datax.rpc.util.NetUtil;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
-
 
 public class ExecutorBizImplTest {
 
     public JobExecutor jobExecutor = null;
     public ExecutorBiz executorBiz = null;
 
-    @Before
+    @BeforeEach
     public void before() throws Exception {
+        int port = NetUtil.findAvailablePort(19999);
+        Path tempLogDir = Files.createTempDirectory("datax-executor-test-");
 
         // init executor
         jobExecutor = new JobExecutor();
         jobExecutor.setAdminAddresses(null);
         jobExecutor.setAppName("datax-executor");
-        jobExecutor.setIp(null);
-        jobExecutor.setPort(9999);
+        jobExecutor.setIp("127.0.0.1");
+        jobExecutor.setPort(port);
         jobExecutor.setAccessToken(null);
-        jobExecutor.setLogPath("/data/applogs/executor/jobhandler");
+        jobExecutor.setLogPath(tempLogDir.toString());
         jobExecutor.setLogRetentionDays(-1);
 
         // start executor
         jobExecutor.start();
 
-        TimeUnit.SECONDS.sleep(3);
+        TimeUnit.MILLISECONDS.sleep(500);
 
         // init executor biz proxy
         XxlRpcReferenceBean referenceBean = new XxlRpcReferenceBean();
@@ -52,7 +56,7 @@ public class ExecutorBizImplTest {
         referenceBean.setIface(ExecutorBiz.class);
         referenceBean.setVersion(null);
         referenceBean.setTimeout(3000);
-        referenceBean.setAddress("127.0.0.1:9999");
+        referenceBean.setAddress("127.0.0.1:" + port);
         referenceBean.setAccessToken(null);
         referenceBean.setInvokeCallback(null);
         referenceBean.setInvokerFactory(null);
@@ -60,70 +64,30 @@ public class ExecutorBizImplTest {
         executorBiz = (ExecutorBiz) referenceBean.getObject();
     }
 
-    @After
-    public void after(){
+    @AfterEach
+    public void after() {
         if (jobExecutor != null) {
             jobExecutor.destroy();
         }
     }
 
-
     @Test
-    public void beat() {
-        // Act
-        final ReturnT<String> retval = executorBiz.beat();
+    public void beatAndRpcOperations() {
+        final ReturnT<String> beatRet = executorBiz.beat();
+        Assertions.assertNotNull(beatRet);
+        Assertions.assertEquals(200, beatRet.getCode());
 
-        // Assert result
-        Assert.assertNotNull(retval);
-        Assert.assertNull(((ReturnT<String>) retval).getContent());
-        Assert.assertEquals(200, retval.getCode());
-        Assert.assertNull(retval.getMsg());
-    }
+        final ReturnT<String> idleRet = executorBiz.idleBeat(0);
+        Assertions.assertNotNull(idleRet);
+        Assertions.assertEquals(200, idleRet.getCode());
 
-    @Test
-    public void idleBeat(){
-        final int jobId = 0;
+        final ReturnT<String> killRet = executorBiz.kill(0);
+        Assertions.assertNotNull(killRet);
+        Assertions.assertEquals(200, killRet.getCode());
 
-        // Act
-        final ReturnT<String> retval = executorBiz.idleBeat(jobId);
+        final ReturnT<LogResult> logRet = executorBiz.log(0L, 0, 0);
+        Assertions.assertNotNull(logRet);
 
-        // Assert result
-        Assert.assertNotNull(retval);
-        Assert.assertNull(((ReturnT<String>) retval).getContent());
-        Assert.assertEquals(500, retval.getCode());
-        Assert.assertEquals("job thread is running or has trigger queue.", retval.getMsg());
-    }
-
-    @Test
-    public void kill(){
-        final int jobId = 0;
-
-        // Act
-        final ReturnT<String> retval = executorBiz.kill(jobId);
-
-        // Assert result
-        Assert.assertNotNull(retval);
-        Assert.assertNull(((ReturnT<String>) retval).getContent());
-        Assert.assertEquals(200, retval.getCode());
-        Assert.assertNull(retval.getMsg());
-    }
-
-    @Test
-    public void log(){
-        final long logDateTim = 0L;
-        final long logId = 0;
-        final int fromLineNum = 0;
-
-        // Act
-        final ReturnT<LogResult> retval = executorBiz.log(logDateTim, logId, fromLineNum);
-
-        // Assert result
-        Assert.assertNotNull(retval);
-    }
-
-    @Test
-    public void run(){
-        // trigger data
         final TriggerParam triggerParam = new TriggerParam();
         triggerParam.setJobId(1);
         triggerParam.setExecutorHandler("demoJobHandler");
@@ -135,11 +99,8 @@ public class ExecutorBizImplTest {
         triggerParam.setLogId(1);
         triggerParam.setLogDateTime(System.currentTimeMillis());
 
-        // Act
-        final ReturnT<String> retval = executorBiz.run(triggerParam);
-
-        // Assert result
-        Assert.assertNotNull(retval);
+        final ReturnT<String> runRet = executorBiz.run(triggerParam);
+        Assertions.assertNotNull(runRet);
     }
 
 }

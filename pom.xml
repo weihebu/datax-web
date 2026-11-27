@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.wugui</groupId>
     <artifactId>datax-web</artifactId>
-    <version>2.1.2</version>
+    <version>4.0.0</version>
     <name>${project.artifactId}</name>
     <packaging>pom</packaging>
 
@@ -18,42 +18,77 @@
     </modules>
 
     <properties>
+        <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.encoding>UTF-8</maven.compiler.encoding>
-        <maven.compiler.source>1.8</maven.compiler.source>
-        <maven.compiler.target>1.8</maven.compiler.target>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
+        <maven.compiler.release>21</maven.compiler.release>
+        <maven.compiler.parameters>true</maven.compiler.parameters>
         <maven.test.skip>true</maven.test.skip>
 
-        <commons-lang3.version>3.3.2</commons-lang3.version>
-        <fastjson.version>1.2.70</fastjson.version>
-        <slf4j-api.version>1.7.28</slf4j-api.version>
-        <logback-classic.version>1.2.2</logback-classic.version>
-        <commons-io.version>2.4</commons-io.version>
-        <junit.version>4.12</junit.version>
-        <hutool.version>4.5.1</hutool.version>
-        <postgresql.version>42.2.5</postgresql.version>
-        <mysql-connector.version>5.1.47</mysql-connector.version>
-        <jna.version>4.1.0</jna.version>
-        <groovy.version>2.5.8</groovy.version>
-        <mybatisplus.version>3.3.1</mybatisplus.version>
-        <swagger.version>2.9.2</swagger.version>
-        <swagger-models.version>1.5.21</swagger-models.version>
-        <spring.version>4.3.25.RELEASE</spring.version>
-        <junit.version>4.12</junit.version>
-        <spring-boot.version>2.1.4.RELEASE</spring-boot.version>
-        <swagger-bootstrap-ui.version>1.9.6</swagger-bootstrap-ui.version>
-        <jjwt.version>0.9.0</jjwt.version>
-        <netty.version>4.1.43.Final</netty.version>
-        <hessian.version>4.0.63</hessian.version>
-        <hadoop.version>2.7.3</hadoop.version>
-        <hive.jdbc.version>2.1.0</hive.jdbc.version>
+        <spring-boot.version>4.2.0</spring-boot.version>
+        <mybatisplus.version>3.5.18</mybatisplus.version>
+        <springdoc.version>3.2.1</springdoc.version>
+        <fastjson.version>2.0.66</fastjson.version>
+        <hutool.version>5.8.48</hutool.version>
+        <jjwt.version>0.13.0</jjwt.version>
+        <hessian.version>4.0.66</hessian.version>
+        <jna.version>5.19.1</jna.version>
+        <oshi.core.version>6.11.1</oshi.core.version>
+        <guava.version>33.5.0-jre</guava.version>
+        <commons-io.version>2.18.0</commons-io.version>
 
-        <hbase.version>1.3.0</hbase.version>
-        <mongo-java-driver.version>3.4.2</mongo-java-driver.version>
-        <oshi.core.version>3.5.0</oshi.core.version>
-
-        <phoenix.version>5.0.0-HBase-2.0</phoenix.version>
+        <hadoop.version>3.4.2</hadoop.version>
+        <hbase.version>2.6.7-hadoop3</hbase.version>
+        <hive.jdbc.version>4.2.1</hive.jdbc.version>
+        <phoenix.version>5.3.2</phoenix.version>
+        <clickhouse.version>0.9.8</clickhouse.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.16.0</version>
+                    <configuration>
+                        <release>${java.version}</release>
+                        <parameters>true</parameters>
+                        <encoding>${project.build.sourceEncoding}</encoding>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.6.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>3.5.1</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-assembly-plugin</artifactId>
+                    <version>3.8.0</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 
 </project>

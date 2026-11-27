@@ -1,28 +1,23 @@
 package com.wugui.datax.admin.tool.query;
 
 import com.google.common.collect.Lists;
-import com.mongodb.MongoClient;
-import com.mongodb.MongoClientURI;
-import com.mongodb.MongoCredential;
 import com.wugui.datax.admin.core.util.LocalCacheUtil;
 import com.wugui.datax.admin.entity.JobDatasource;
-import com.wugui.datax.admin.tool.database.ColumnInfo;
 import com.wugui.datax.admin.util.JdbcUtils;
-import org.apache.commons.lang3.StringUtils;
 
-import java.io.IOException;
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
  * for HBase2.X and Phoenix5.X
  */
-
 public class Hbase20XsqlQueryTool extends BaseQueryTool implements QueryToolInterface {
     Connection conn = null;
-
 
     /**
      * 构造方法
@@ -38,16 +33,16 @@ public class Hbase20XsqlQueryTool extends BaseQueryTool implements QueryToolInte
             conn = (Connection) LocalCacheUtil.get(jobJdbcDatasource.getDatasourceName());
             if (conn == null) {
                 LocalCacheUtil.remove(jobJdbcDatasource.getDatasourceName());
+                getDataSource(jobJdbcDatasource);
             }
         }
         LocalCacheUtil.set(jobJdbcDatasource.getDatasourceName(), conn, 4 * 60 * 60 * 1000);
-
     }
 
     @Override
     public List<String> getTableNames(String tableSchema) {
-        DatabaseMetaData metaData = null;
-        List<String> tables = new ArrayList<String>();
+        DatabaseMetaData metaData;
+        List<String> tables = new ArrayList<>();
         ResultSet rs = null;
         try {
             metaData = conn.getMetaData();
@@ -57,19 +52,17 @@ public class Hbase20XsqlQueryTool extends BaseQueryTool implements QueryToolInte
             }
 
         } catch (SQLException e) {
-            logger.error("[getTableNames Exception] --> "
-                    + "the exception message is:" + e.getMessage());
+            logger.error("[getTableNames Exception] --> the exception message is:{}", e.getMessage());
         } finally {
             JdbcUtils.close(rs);
         }
-
 
         return tables;
     }
 
     @Override
     public List<String> getColumnNames(String tableName, String datasource) {
-        DatabaseMetaData metaData = null;
+        DatabaseMetaData metaData;
         List<String> columnNames = Lists.newArrayList();
         ResultSet rs = null;
         try {
@@ -77,44 +70,18 @@ public class Hbase20XsqlQueryTool extends BaseQueryTool implements QueryToolInte
             rs = metaData.getColumns(conn.getCatalog(), null, tableName, "%");
             while (rs.next()) {
                 columnNames.add(rs.getString("COLUMN_NAME"));
-                // 获取字段的数据类型  rs.getString("TYPE_NAME")
             }
 
         } catch (SQLException e) {
-            logger.error("[getColumnNames Exception] --> "
-                    + "the exception message is:" + e.getMessage());
+            logger.error("[getColumnNames Exception] --> the exception message is:{}", e.getMessage());
         } finally {
             JdbcUtils.close(rs);
         }
 
-
         return columnNames;
     }
 
-
-    private static int getSize(ResultSet rs) {
-        try {
-            if (rs.getType() == ResultSet.TYPE_FORWARD_ONLY) {
-                return -1;
-            }
-
-            rs.last();
-            int total = rs.getRow();
-            rs.beforeFirst();
-            return total;
-        } catch (SQLException sqle) {
-            return -1;
-        } catch (AbstractMethodError ame) {
-            return -1;
-        }
-    }
-
-
     private void getDataSource(JobDatasource jobDatasource) throws SQLException {
         conn = DriverManager.getConnection(jobDatasource.getJdbcUrl());
-
-
     }
-
-
 }

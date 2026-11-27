@@ -2,6 +2,8 @@ package com.wugui.datax.rpc.test;
 
 import com.wugui.datax.rpc.serialize.Serializer;
 import com.wugui.datax.rpc.serialize.impl.HessianSerializer;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -11,17 +13,21 @@ import java.util.Map;
  */
 public class SerializerTest {
 
-    public static void main(String[] args) throws IllegalAccessException, InstantiationException {
-        Serializer serializer = HessianSerializer.class.newInstance();
-        System.out.println(serializer);
-        try {
-            Map<String, String> map = new HashMap<String, String>();
-            map.put("aaa", "111");
-            map.put("bbb", "222");
-            System.out.println(serializer.deserialize(serializer.serialize("ddddddd"), String.class));
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testHessianSerializeAndDeserialize() throws Exception {
+        Serializer serializer = HessianSerializer.class.getDeclaredConstructor().newInstance();
+        Assertions.assertNotNull(serializer);
+
+        String text = (String) serializer.deserialize(serializer.serialize("ddddddd"), String.class);
+        Assertions.assertEquals("ddddddd", text);
+
+        Map<String, String> map = new HashMap<>();
+        map.put("aaa", "111");
+        map.put("bbb", "222");
+        Map<String, String> restored = (Map<String, String>) serializer.deserialize(serializer.serialize(map), Map.class);
+        Assertions.assertEquals("111", restored.get("aaa"));
+        Assertions.assertEquals("222", restored.get("bbb"));
     }
 
 }

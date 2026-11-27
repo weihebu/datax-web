@@ -7,6 +7,7 @@ import com.google.common.collect.ImmutableList;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 分页工具类
@@ -30,7 +31,7 @@ public class PageUtils {
      */
     public static Map<String, Object> filterColumnQueryParams(Map<String, Object> map) {
         return MapUtil.filter(map, (Filter<Map.Entry<String, Object>>) e -> {
-            if (StrUtil.isBlank(StrUtil.toString(e.getValue()))) {
+            if (StrUtil.isBlank(Objects.toString(e.getValue(), ""))) {
                 return false;
             }
             if (PAGE_QUERY_KEY_LIST.contains(e.getKey())) {
@@ -47,7 +48,7 @@ public class PageUtils {
      */
     public static Map<String, Object> filterPageParams(Map<String, Object> map) {
         return MapUtil.filter(map, (Filter<Map.Entry<String, Object>>) e -> {
-            if (StrUtil.isBlank(StrUtil.toString(e.getValue()))) {
+            if (StrUtil.isBlank(Objects.toString(e.getValue(), ""))) {
                 return false;
             }
             if (PAGE_QUERY_KEY_LIST.contains(e.getKey())) {

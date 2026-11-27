@@ -1,7 +1,6 @@
 package com.wugui.datax.admin.util;
 
 
-import org.apache.xerces.impl.dv.util.HexBin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +25,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -257,7 +257,7 @@ public final class JdbcUtils implements  JdbcConstants {
                     } else {
                         if (object instanceof byte[]) {
                             byte[] bytes = (byte[]) object;
-                            String text = HexBin.encode(bytes);
+                            String text = HexFormat.of().withUpperCase().formatHex(bytes);
                             out.print(text);
                         } else {
                             out.print(String.valueOf(object));
@@ -474,11 +474,29 @@ public final class JdbcUtils implements  JdbcConstants {
         }
     }
 
+    public static String normalizeDriverClassName(String driverClassName) {
+        if (driverClassName == null) {
+            return null;
+        }
+        String trimmed = driverClassName.trim();
+        if (MYSQL_DRIVER_LEGACY.equals(trimmed)) {
+            return MYSQL_DRIVER;
+        }
+        if (CLICKHOUSE_DRIVER_LEGACY.equals(trimmed)) {
+            return CLICKHOUSE_DRIVER;
+        }
+        if (ORACLE_DRIVER2.equals(trimmed)) {
+            return ORACLE_DRIVER;
+        }
+        return trimmed;
+    }
+
     public static Driver createDriver(String driverClassName) throws SQLException {
         return createDriver(null, driverClassName);
     }
 
     public static Driver createDriver(ClassLoader classLoader, String driverClassName) throws SQLException {
+        driverClassName = normalizeDriverClassName(driverClassName);
         Class<?> clazz = null;
         if (classLoader != null) {
             try {
@@ -508,10 +526,8 @@ public final class JdbcUtils implements  JdbcConstants {
         }
 
         try {
-            return (Driver) clazz.newInstance();
-        } catch (IllegalAccessException e) {
-            throw new SQLException(e.getMessage(), e);
-        } catch (InstantiationException e) {
+            return (Driver) clazz.getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
             throw new SQLException(e.getMessage(), e);
         }
     }

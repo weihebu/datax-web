@@ -51,7 +51,7 @@ public class OSUtils {
      */
     public static double availablePhysicalMemorySize() {
         GlobalMemory memory = hal.getMemory();
-        double availablePhysicalMemorySize = (memory.getAvailable() + memory.getSwapUsed()) / 1024.0 / 1024 / 1024;
+        double availablePhysicalMemorySize = (memory.getAvailable() + memory.getVirtualMemory().getSwapUsed()) / 1024.0 / 1024 / 1024;
 
         DecimalFormat df = new DecimalFormat(TWO_DECIMAL);
         df.setRoundingMode(RoundingMode.HALF_UP);
@@ -82,7 +82,8 @@ public class OSUtils {
      * @return load average
      */
     public static double loadAverage() {
-        double loadAverage = hal.getProcessor().getSystemLoadAverage();
+        double[] loadAverages = hal.getProcessor().getSystemLoadAverage(1);
+        double loadAverage = (loadAverages != null && loadAverages.length > 0 && loadAverages[0] >= 0) ? loadAverages[0] : 0.0;
 
         DecimalFormat df = new DecimalFormat(TWO_DECIMAL);
 
@@ -97,12 +98,12 @@ public class OSUtils {
      */
     public static double cpuUsage() {
         CentralProcessor processor = hal.getProcessor();
-        double cpuUsage = processor.getSystemCpuLoad();
+        double cpuUsage = processor.getSystemCpuLoad(200);
 
         DecimalFormat df = new DecimalFormat(TWO_DECIMAL);
         df.setRoundingMode(RoundingMode.HALF_UP);
 
-        return Double.parseDouble(df.format(cpuUsage*100));
+        return Double.parseDouble(df.format(cpuUsage * 100));
     }
 
 

@@ -6,8 +6,9 @@ import com.wugui.datatx.core.biz.model.HandleCallbackParam;
 import com.wugui.datatx.core.biz.model.RegistryParam;
 import com.wugui.datatx.core.biz.model.ReturnT;
 import com.wugui.datatx.core.enums.RegistryConfig;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
@@ -17,12 +18,12 @@ import java.util.List;
  *
  * @author xuxueli 2017-07-28 22:14:52
  */
+@Disabled("Requires external running datax-admin server at 127.0.0.1:8080")
 public class AdminBizTest {
 
     // admin-client
     private static String addressUrl = "http://127.0.0.1:8080/datax-admin/";
     private static String accessToken = null;
-
 
     @Test
     public void callback() throws Exception {
@@ -36,14 +37,9 @@ public class AdminBizTest {
 
         ReturnT<String> returnT = adminBiz.callback(callbackParamList);
 
-        Assert.assertTrue(returnT.getCode() == ReturnT.SUCCESS_CODE);
+        Assertions.assertEquals(ReturnT.SUCCESS_CODE, returnT.getCode());
     }
 
-    /**
-     * registry executor
-     *
-     * @throws Exception
-     */
     @Test
     public void registry() throws Exception {
         AdminBiz adminBiz = new AdminBizClient(addressUrl, accessToken);
@@ -51,14 +47,9 @@ public class AdminBizTest {
         RegistryParam registryParam = new RegistryParam(RegistryConfig.RegistType.EXECUTOR.name(), "datax-web-executor-example", "127.0.0.1:9999");
         ReturnT<String> returnT = adminBiz.registry(registryParam);
 
-        Assert.assertTrue(returnT.getCode() == ReturnT.SUCCESS_CODE);
+        Assertions.assertEquals(ReturnT.SUCCESS_CODE, returnT.getCode());
     }
 
-    /**
-     * registry executor remove
-     *
-     * @throws Exception
-     */
     @Test
     public void registryRemove() throws Exception {
         AdminBiz adminBiz = new AdminBizClient(addressUrl, accessToken);
@@ -66,8 +57,7 @@ public class AdminBizTest {
         RegistryParam registryParam = new RegistryParam(RegistryConfig.RegistType.EXECUTOR.name(), "datax-web-executor-example", "127.0.0.1:9999");
         ReturnT<String> returnT = adminBiz.registryRemove(registryParam);
 
-        Assert.assertTrue(returnT.getCode() == ReturnT.SUCCESS_CODE);
-
+        Assertions.assertEquals(ReturnT.SUCCESS_CODE, returnT.getCode());
     }
 
 }

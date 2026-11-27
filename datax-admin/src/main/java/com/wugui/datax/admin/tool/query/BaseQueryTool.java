@@ -15,7 +15,7 @@ import com.wugui.datax.admin.util.AESUtil;
 import com.wugui.datax.admin.util.JdbcConstants;
 import com.wugui.datax.admin.util.JdbcUtils;
 import com.zaxxer.hikari.HikariDataSource;
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 抽象查询工具
@@ -80,7 +81,7 @@ public abstract class BaseQueryTool implements QueryToolInterface {
         dataSource.setUsername(userName);
         dataSource.setPassword(AESUtil.decrypt(jobDatasource.getJdbcPassword()));
         dataSource.setJdbcUrl(jobDatasource.getJdbcUrl());
-        dataSource.setDriverClassName(jobDatasource.getJdbcDriverClass());
+        dataSource.setDriverClassName(JdbcUtils.normalizeDriverClassName(jobDatasource.getJdbcDriverClass()));
         dataSource.setMaximumPoolSize(1);
         dataSource.setMinimumIdle(0);
         dataSource.setConnectionTimeout(30000);
@@ -111,6 +112,7 @@ public abstract class BaseQueryTool implements QueryToolInterface {
     }
 
     @Override
+    @SuppressWarnings({"rawtypes", "unchecked"})
     public TableInfo buildTableInfo(String tableName) {
         //获取表信息
         List<Map<String, Object>> tableInfos = this.getTableInfo(tableName);
@@ -122,8 +124,8 @@ public abstract class BaseQueryTool implements QueryToolInterface {
         //表名，注释
         List tValues = new ArrayList(tableInfos.get(0).values());
 
-        tableInfo.setName(StrUtil.toString(tValues.get(0)));
-        tableInfo.setComment(StrUtil.toString(tValues.get(1)));
+        tableInfo.setName(Objects.toString(tValues.get(0), ""));
+        tableInfo.setComment(Objects.toString(tValues.get(1), ""));
 
 
         //获取所有字段

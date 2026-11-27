@@ -1,24 +1,24 @@
 package com.wugui.admin.dao;
 
+import com.wugui.datax.admin.DataXAdminApplication;
 import com.wugui.datax.admin.entity.JobGroup;
 import com.wugui.datax.admin.mapper.JobGroupMapper;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.junit4.SpringRunner;
 
-import javax.annotation.Resource;
 import java.util.List;
 
-@RunWith(SpringRunner.class)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Disabled("Requires external MySQL database")
+@SpringBootTest(classes = DataXAdminApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class JobGroupMapperTest {
 
     @Resource
     private JobGroupMapper jobGroupMapper;
 
     @Test
-    public void test(){
+    public void test() {
         List<JobGroup> list = jobGroupMapper.findAll();
 
         List<JobGroup> list2 = jobGroupMapper.findByAddressType(0);

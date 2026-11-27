@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:dataxweb;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;NON_KEYWORDS=USER,ORDER;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema-h2.sql
+logging:
+  file:
+    path: ${java.io.tmpdir}/datax-admin-test-logs
