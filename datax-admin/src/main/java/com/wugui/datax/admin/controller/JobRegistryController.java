@@ -83,6 +83,14 @@ public class JobRegistryController extends BaseController {
                 case "datasourceName":
                     queryWrapper.like(StrUtil.toUnderlineCase(k), v);
                     break;
+                case "id":
+                    String idStr = Objects.toString(v, "");
+                    if (cn.hutool.core.util.NumberUtil.isLong(idStr)) {
+                        queryWrapper.eq(StrUtil.toUnderlineCase(k), Long.parseLong(idStr));
+                    } else {
+                        queryWrapper.eq(StrUtil.toUnderlineCase(k), v);
+                    }
+                    break;
                 default:
                     queryWrapper.eq(StrUtil.toUnderlineCase(k), v);
             }

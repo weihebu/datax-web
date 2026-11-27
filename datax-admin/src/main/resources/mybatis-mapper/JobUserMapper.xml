@@ -35,7 +35,7 @@
             </if>
         </trim>
         ORDER BY username ASC
-        LIMIT #{offset}, #{pagesize}
+        LIMIT #{pagesize} OFFSET #{offset}
     </select>
 
     <select id="findAll" parameterType="java.util.HashMap" resultMap="JobUser">
@@ -69,10 +69,9 @@
     <select id="getUsersByIds" parameterType="java.util.HashMap" resultMap="JobUser">
         SELECT <include refid="Base_Column_List" />
         FROM job_user AS t
-        WHERE t.username = #{username}
-        WHERE t.id in
+        WHERE t.id IN
         <foreach collection="ids" item="id" index="index" open="(" close=")" separator=",">
-            #{id}
+            CAST(#{id} AS INTEGER)
         </foreach>
     </select>
 
@@ -81,10 +80,10 @@
         t.id,
         t.username
         FROM job_user AS t
-        WHERE t.id = #{userId}
+        WHERE t.id = #{id}
     </select>
 
-    <insert id="save" parameterType="com.wugui.datax.admin.entity.JobUser" useGeneratedKeys="true" keyProperty="id" >
+    <insert id="save" parameterType="com.wugui.datax.admin.entity.JobUser" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
 		INSERT INTO job_user (
 			username,
 			password,
@@ -95,7 +94,7 @@
 			#{password},
 			#{role},
 			#{permission}
-		);
+		)
 	</insert>
 
     <update id="update" parameterType="com.wugui.datax.admin.entity.JobUser" >

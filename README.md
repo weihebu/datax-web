@@ -19,10 +19,10 @@ DataX Web是在DataX之上开发的分布式数据同步工具，提供简单易
 
 # System Requirements
 
-- Language: Java 8（jdk版本建议1.8.201以上）<br>
-  Python2.7(支持Python3需要修改替换datax/bin下面的三个python文件，替换文件在doc/datax-web/datax-python3下)
-- Environment: MacOS, Windows,Linux
-- Database: Mysql5.7
+- Language: Java 21+<br>
+  Python2.7/Python3(支持Python3需要修改替换datax/bin下面的三个python文件，替换文件在doc/datax-web/datax-python3下)
+- Environment: MacOS, Windows, Linux
+- Database: PostgreSQL 12+
 
 
 

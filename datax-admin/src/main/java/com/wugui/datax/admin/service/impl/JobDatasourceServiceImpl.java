@@ -21,14 +21,15 @@ import java.util.List;
  * Created by jingwk on 2020/01/30
  */
 @Service
-@Transactional(readOnly = true)
+@Transactional(rollbackFor = Exception.class)
 public class JobDatasourceServiceImpl extends ServiceImpl<JobDatasourceMapper, JobDatasource> implements JobDatasourceService {
 
     @Resource
     private JobDatasourceMapper datasourceMapper;
 
     @Override
-    public Boolean  dataSourceTest(JobDatasource jobDatasource) throws IOException {
+    @Transactional(readOnly = true)
+    public Boolean dataSourceTest(JobDatasource jobDatasource) throws IOException {
         if (JdbcConstants.HBASE.equals(jobDatasource.getDatasource())) {
             return new HBaseQueryTool(jobDatasource).dataSourceTest();
         }
@@ -54,6 +55,7 @@ public class JobDatasourceServiceImpl extends ServiceImpl<JobDatasourceMapper, J
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<JobDatasource> selectAllDatasource() {
         return datasourceMapper.selectList(null);
     }

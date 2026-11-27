@@ -1,10 +1,10 @@
 ### 环境准备
 #### 1）基础软件安装
-- MySQL (5.5+) 必选，对应客户端可以选装, Linux服务上若安装mysql的客户端可以通过部署脚本快速初始化数据库
-- JDK (1.8.0_xxx) 必选
-- Maven (3.6.1+) 必选
+- PostgreSQL (12+) 必选，对应客户端（`psql`）可以选装，Linux服务器上若安装 `psql` 客户端可以通过部署脚本快速初始化数据库
+- JDK (21+) 必选
+- Maven (3.9+) 必选
 - DataX 必选
-- Python (2.x) (支持Python3需要修改替换datax/bin下面的三个python文件，替换文件在doc/datax-web/datax-python3下)
+- Python (2.x/3.x) (支持Python3需要修改替换datax/bin下面的三个python文件，替换文件在doc/datax-web/datax-python3下)
  必选，主要用于调度执行底层DataX的启动脚本，默认的方式是以Java子进程方式执行DataX，用户可以选择以Python方式来做自定义的改造
 
 ### DataX安装请参考：[DataX](https://github.com/WeiYe-Jing/datax-web/blob/master/userGuid.md)
@@ -40,28 +40,30 @@ tar -zxvf datax-web-{VERSION}.tar.gz
 ./bin/install.sh --force
 ```
 #### 3）数据库初始化
-如果你的服务上安装有mysql命令，在执行安装脚本的过程中则会出现以下提醒：
+如果你的服务器上安装有 `psql` 命令，在执行安装脚本的过程中则会出现以下提醒：
 ```
-Scan out mysql command, so begin to initalize the database
-Do you want to initalize database with sql: [{INSTALL_PATH}/bin/db/datax-web.sql]? (Y/N)y
+Scan out psql command, so begin to initialize the PostgreSQL database
+Do you want to initialize PostgreSQL database with sql: [{INSTALL_PATH}/bin/db/datax_web.sql]? (Y/N)y
 Please input the db host(default: 127.0.0.1): 
-Please input the db port(default: 3306): 
-Please input the db username(default: root): 
-Please input the db password(default: ): 
-Please input the db name(default: exchangis)
+Please input the db port(default: 5432): 
+Please input the db username(default: postgres): 
+Please input the db password(default: ""): 
+Please input the db name(default: dataxweb): 
+Please input the db schema(default: public): 
 ```
-按照提示输入数据库地址，端口号，用户名，密码以及数据库名称，大部分情况下即可快速完成初始化。
-如果服务上并没有安装mysql命令，则可以取用目录下/bin/db/datax-web.sql脚本去手动执行，完成后修改相关配置文件
+按照提示输入数据库地址，端口号，用户名，密码、数据库名称以及 Schema 名称，即可快速完成初始化。
+如果服务器上并没有安装 `psql` 命令，则可以取用目录下 `/bin/db/datax_web.sql` 脚本去手动执行，完成后修改相关配置文件
 ```
 vi ./modules/datax-admin/conf/bootstrap.properties
 ```
 ```
 #Database
-#DB_HOST=
-#DB_PORT=
-#DB_USERNAME=
+#DB_HOST=127.0.0.1
+#DB_PORT=5432
+#DB_USERNAME=postgres
 #DB_PASSWORD=
-#DB_DATABASE=
+#DB_DATABASE=dataxweb
+#DB_SCHEMA=public
 ```
 按照具体情况配置对应的值即可。
 

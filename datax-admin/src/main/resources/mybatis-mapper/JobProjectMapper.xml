@@ -3,14 +3,14 @@
 <mapper namespace="com.wugui.datax.admin.mapper.JobProjectMapper">
 
     <select id="getProjectListPaging" resultType="com.wugui.datax.admin.entity.JobProject">
-        select
-        p.*,u.username
-        from job_project p
-        join job_user u on p.user_id = u.id
-        where p.flag=1
-        <if test="searchName!=null and searchName != ''">
-            and p.name like concat('%', #{searchName}, '%')
+        SELECT
+        p.*, u.username
+        FROM job_project p
+        JOIN job_user u ON p.user_id = u.id
+        WHERE p.flag = TRUE
+        <if test="searchName != null and searchName != ''">
+            AND p.name LIKE concat('%', #{searchName}, '%')
         </if>
-        order by p.create_time desc
+        ORDER BY p.create_time DESC
     </select>
 </mapper>

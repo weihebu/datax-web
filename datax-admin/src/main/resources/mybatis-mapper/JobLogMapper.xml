@@ -10,7 +10,6 @@
 		<result column="job_id" property="jobId" />
 		<result column="job_desc" property="jobDesc" />
 
-
 		<result column="executor_address" property="executorAddress" />
 		<result column="executor_handler" property="executorHandler" />
 	    <result column="executor_param" property="executorParam" />
@@ -29,8 +28,6 @@
 
 		<result column="process_id" property="processId" />
 		<result column="max_id" property="maxId" />
-
-		<result column="job_desc" property="jobDesc" />
 	</resultMap>
 
 	<sql id="Base_Column_List">
@@ -85,7 +82,7 @@
 			</if>
 		</trim>
 		ORDER BY t.trigger_time DESC
-		LIMIT #{offset}, #{pagesize}
+		LIMIT #{pagesize} OFFSET #{offset}
 	</select>
 	
 	<select id="pageListCount" resultType="int">
@@ -125,16 +122,15 @@
 		FROM job_log AS t
 		WHERE t.id = #{id}
 	</select>
-
 	
-	<insert id="save" parameterType="com.wugui.datax.admin.entity.JobLog" useGeneratedKeys="true" keyProperty="id" >
+	<insert id="save" parameterType="com.wugui.datax.admin.entity.JobLog" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
 		INSERT INTO job_log (
-			`job_group`,
-			`job_id`,
-			`job_desc`,
-			`trigger_time`,
-			`trigger_code`,
-			`handle_code`
+			job_group,
+			job_id,
+			job_desc,
+			trigger_time,
+			trigger_code,
+			handle_code
 		) VALUES (
 			#{jobGroup},
 			#{jobId},
@@ -142,67 +138,52 @@
 			#{triggerTime},
 			#{triggerCode},
 			#{handleCode}
-		);
-		<!--<selectKey resultType="java.lang.Integer" order="AFTER" keyProperty="id">
-			SELECT LAST_INSERT_ID() 
-		</selectKey>-->
+		)
 	</insert>
 
 	<update id="updateTriggerInfo" >
 		UPDATE job_log
 		SET
-			`trigger_time`= #{triggerTime},
-			`trigger_code`= #{triggerCode},
-			`trigger_msg`= #{triggerMsg},
-			`executor_address`= #{executorAddress},
-			`executor_handler`=#{executorHandler},
-			`executor_param`= #{executorParam},
-			`executor_sharding_param`= #{executorShardingParam},
-			`executor_fail_retry_count`= #{executorFailRetryCount},
-			`max_id` = #{maxId}
-		WHERE `id`= #{id}
+			trigger_time = #{triggerTime},
+			trigger_code = #{triggerCode},
+			trigger_msg = #{triggerMsg},
+			executor_address = #{executorAddress},
+			executor_handler = #{executorHandler},
+			executor_param = #{executorParam},
+			executor_sharding_param = #{executorShardingParam},
+			executor_fail_retry_count = #{executorFailRetryCount},
+			max_id = #{maxId}
+		WHERE id = #{id}
 	</update>
 
 	<update id="updateHandleInfo">
 		UPDATE job_log
 		SET 
-			`handle_time`= #{handleTime}, 
-			`handle_code`= #{handleCode},
-			`handle_msg`= #{handleMsg}
-		WHERE `id`= #{id}
+			handle_time = #{handleTime}, 
+			handle_code = #{handleCode},
+			handle_msg = #{handleMsg}
+		WHERE id = #{id}
 	</update>
 
 	<update id="updateProcessId">
 		UPDATE job_log
 		SET
-			`process_id`= #{processId}
-		WHERE `id`= #{id}
+			process_id = #{processId}
+		WHERE id = #{id}
 	</update>
 	
 	<delete id="delete" >
-		delete from job_log
+		DELETE FROM job_log
 		WHERE job_id = #{jobId}
 	</delete>
 
-    <!--<select id="triggerCountByDay" resultType="java.util.Map" >
-		SELECT
-			DATE_FORMAT(trigger_time,'%Y-%m-%d') triggerDay,
-			COUNT(handle_code) triggerDayCount,
-			SUM(CASE WHEN (trigger_code in (0, 200) and handle_code = 0) then 1 else 0 end) as triggerDayCountRunning,
-			SUM(CASE WHEN handle_code = 200 then 1 else 0 end) as triggerDayCountSuc
-		FROM job_log
-		WHERE trigger_time BETWEEN #{from} and #{to}
-		GROUP BY triggerDay
-		ORDER BY triggerDay
-    </select>-->
-
     <select id="findLogReport" resultType="java.util.Map" >
 		SELECT
-			COUNT(handle_code) triggerDayCount,
-			COALESCE(SUM(CASE WHEN (trigger_code in (0, 200) and handle_code = 0) then 1 else 0 end),0) as triggerDayCountRunning,
-			COALESCE(SUM(CASE WHEN handle_code = 200 then 1 else 0 end),0) as triggerDayCountSuc
+			COUNT(handle_code) AS "triggerDayCount",
+			COALESCE(SUM(CASE WHEN (trigger_code in (0, 200) and handle_code = 0) then 1 else 0 end), 0) AS "triggerDayCountRunning",
+			COALESCE(SUM(CASE WHEN handle_code = 200 then 1 else 0 end), 0) AS "triggerDayCountSuc"
 		FROM job_log
-		WHERE trigger_time BETWEEN #{from} and #{to}
+		WHERE trigger_time BETWEEN #{from} AND #{to}
     </select>
 
 	<select id="findClearLogIds" resultType="long" >
@@ -218,8 +199,8 @@
 				AND trigger_time <![CDATA[ <= ]]> #{clearBeforeTime}
 			</if>
 			<if test="clearBeforeNum gt 0">
-				AND id NOT in(
-				SELECT id FROM(
+				AND id NOT IN (
+				SELECT id FROM (
 				SELECT id FROM job_log AS t
 				<trim prefix="WHERE" prefixOverrides="AND | OR" >
 					<if test="jobGroup gt 0">
@@ -229,32 +210,32 @@
 						AND t.job_id = #{jobId}
 					</if>
 				</trim>
-				ORDER BY t.trigger_time desc
-				LIMIT 0, #{clearBeforeNum}
+				ORDER BY t.trigger_time DESC
+				LIMIT #{clearBeforeNum} OFFSET 0
 				) t1
 				)
 			</if>
 		</trim>
-		order by id asc
+		ORDER BY id ASC
 		LIMIT #{pagesize}
 	</select>
 
 	<delete id="clearLog" >
-		delete from job_log
-		WHERE id in
+		DELETE FROM job_log
+		WHERE id IN
 		<foreach collection="logIds" item="item" open="(" close=")" separator="," >
 			#{item}
 		</foreach>
 	</delete>
 
 	<select id="findFailJobLogIds" resultType="long" >
-		SELECT id FROM `job_log`
-		WHERE !(
-			(trigger_code in (0, 200) and handle_code = 0)
+		SELECT id FROM job_log
+		WHERE NOT (
+			(trigger_code IN (0, 200) AND handle_code = 0)
 			OR
 			(handle_code = 200)
 		)
-		AND `alarm_status` = 0
+		AND alarm_status = 0
 		ORDER BY id ASC
 		LIMIT #{pagesize}
 	</select>
@@ -262,8 +243,8 @@
 	<update id="updateAlarmStatus" >
 		UPDATE job_log
 		SET
-			`alarm_status` = #{newAlarmStatus}
-		WHERE `id`= #{logId} AND `alarm_status` = #{oldAlarmStatus}
+			alarm_status = #{newAlarmStatus}
+		WHERE id = #{logId} AND alarm_status = #{oldAlarmStatus}
 	</update>
 	
 </mapper>

@@ -96,7 +96,7 @@
 			</if>
 		</trim>
 		ORDER BY id DESC
-		LIMIT #{offset}, #{pagesize}
+		LIMIT #{pagesize} OFFSET #{offset}
 	</select>
 
 	<select id="pageListCount" parameterType="java.util.HashMap" resultType="int">
@@ -113,7 +113,7 @@
 				AND t.executor_handler like CONCAT(CONCAT('%', #{executorHandler}), '%')
 			</if>
 			<if test="userId gt 0">
-				AND t.user_id = #{userId})
+				AND t.user_id = #{userId}
 			</if>
 			<if test="projectIds != null and projectIds.length != 0">
 				AND t.project_id IN
@@ -124,7 +124,7 @@
 		</trim>
 	</select>
 
-	<insert id="save" parameterType="com.wugui.datax.admin.entity.JobTemplate" useGeneratedKeys="true" keyProperty="id" >
+	<insert id="save" parameterType="com.wugui.datax.admin.entity.JobTemplate" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
 		INSERT INTO job_template (
 			job_group,
 			job_cron,
@@ -173,11 +173,7 @@
 			#{jobJson},
 			#{jvmParam},
 			#{projectId}
-		);
-		<!--<selectKey resultType="java.lang.Integer" order="AFTER" keyProperty="id">
-			SELECT LAST_INSERT_ID()
-			/*SELECT @@IDENTITY AS id*/
-		</selectKey>-->
+		)
 	</insert>
 
 	<select id="loadById" parameterType="java.util.HashMap" resultMap="JobTemplate">
@@ -199,8 +195,8 @@
 			executor_handler = #{executorHandler},
 			executor_param = #{executorParam},
 			executor_block_strategy = #{executorBlockStrategy},
-			executor_timeout = ${executorTimeout},
-			executor_fail_retry_count = ${executorFailRetryCount},
+			executor_timeout = #{executorTimeout},
+			executor_fail_retry_count = #{executorFailRetryCount},
 			glue_type = #{glueType},
 			glue_source = #{glueSource},
 			glue_remark = #{glueRemark},

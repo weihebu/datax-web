@@ -246,6 +246,15 @@ public class BaseForm {
                 case "datasourceName":
                     queryWrapper.like(StrUtil.toUnderlineCase(k), v);
                     break;
+                case "id":
+                case "status":
+                    String numStr = Objects.toString(v, "");
+                    if (NumberUtil.isLong(numStr)) {
+                        queryWrapper.eq(StrUtil.toUnderlineCase(k), Long.parseLong(numStr));
+                    } else {
+                        queryWrapper.eq(StrUtil.toUnderlineCase(k), v);
+                    }
+                    break;
                 default:
                     queryWrapper.eq(StrUtil.toUnderlineCase(k), v);
             }

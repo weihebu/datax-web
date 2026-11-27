@@ -158,22 +158,22 @@ echo "end to make directory"
 
 
 BOOTSTRAP_PROP_FILE="${CONF_PATH}/bootstrap.properties"
-# Start to initalize database
-echo "Start to initalize database"
+# Start to initialize PostgreSQL database
+echo "Start to initialize database"
 if [ "x${SQL_SOURCE_PATH}" != "x" ] && [ -f "${SQL_SOURCE_PATH}" ]; then
-   `mysql --version >/dev/null 2>&1`
+   psql --version >/dev/null 2>&1
    if [ $? == 0 ]; then
-      LOG INFO "\033[1m Scan out mysql command, so begin to initalize the database\033[0m"
-      interact_echo "Do you want to initalize database with sql: [${SQL_SOURCE_PATH}]?"
+      LOG INFO "\033[1m Scan out psql command, so begin to initialize the PostgreSQL database\033[0m"
+      interact_echo "Do you want to initialize PostgreSQL database with sql: [${SQL_SOURCE_PATH}]?"
       if [ $? == 0 ]; then
         read -p "Please input the db host(default: 127.0.0.1): " HOST
         if [ "x${HOST}" == "x" ]; then
           HOST="127.0.0.1"
         fi
         while [ 1 ]; do
-          read -p "Please input the db port(default: 3306): " PORT
+          read -p "Please input the db port(default: 5432): " PORT
           if [ "x${PORT}" == "x" ]; then
-            PORT=3306
+            PORT=5432
             break
           elif [ ${PORT} -gt 0 ] 2>/dev/null; then
             break
@@ -181,22 +181,32 @@ if [ "x${SQL_SOURCE_PATH}" != "x" ] && [ -f "${SQL_SOURCE_PATH}" ]; then
             echo "${PORT} is not a number, please input again"
           fi
         done
-        read -p "Please input the db username(default: root): " USERNAME
+        read -p "Please input the db username(default: postgres): " USERNAME
         if [ "x${USERNAME}" == "x" ]; then
-          USERNAME="root"
+          USERNAME="postgres"
         fi
-        read -p "Please input the db password(default: ""): " PASSWORD
-        read -p "Please input the db name(default: dataxweb)" DATABASE
+        read -s -p "Please input the db password(default: \"\"): " PASSWORD
+        echo ""
+        read -p "Please input the db name(default: dataxweb): " DATABASE
         if [ "x${DATABASE}" == "x" ]; then
           DATABASE="dataxweb"
         fi
-        mysql -h ${HOST} -P ${PORT} -u ${USERNAME} -p${PASSWORD}  --default-character-set=utf8 -e \
-        "CREATE DATABASE IF NOT EXISTS ${DATABASE}; USE ${DATABASE}; source ${SQL_SOURCE_PATH};"
+        read -p "Please input the db schema(default: public): " SCHEMA
+        if [ "x${SCHEMA}" == "x" ]; then
+          SCHEMA="public"
+        fi
+        PGPASSWORD="${PASSWORD}" psql -h "${HOST}" -p "${PORT}" -U "${USERNAME}" -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = '${DATABASE}'" | grep -q 1 || \
+          PGPASSWORD="${PASSWORD}" psql -h "${HOST}" -p "${PORT}" -U "${USERNAME}" -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"${DATABASE}\" ENCODING 'UTF8';"
+        if [ "${SCHEMA}" != "public" ]; then
+          PGPASSWORD="${PASSWORD}" psql -h "${HOST}" -p "${PORT}" -U "${USERNAME}" -d "${DATABASE}" -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS \"${SCHEMA}\";"
+        fi
+        PGPASSWORD="${PASSWORD}" PGOPTIONS="-c search_path=${SCHEMA}" psql -h "${HOST}" -p "${PORT}" -U "${USERNAME}" -d "${DATABASE}" -v ON_ERROR_STOP=1 -f "${SQL_SOURCE_PATH}"
         sed -ri "s![#]?(DB_HOST=)\S*!\1${HOST}!g" ${BOOTSTRAP_PROP_FILE}
         sed -ri "s![#]?(DB_PORT=)\S*!\1${PORT}!g" ${BOOTSTRAP_PROP_FILE}
         sed -ri "s![#]?(DB_USERNAME=)\S*!\1${USERNAME}!g" ${BOOTSTRAP_PROP_FILE}
         sed -ri "s![#]?(DB_PASSWORD=)\S*!\1${PASSWORD}!g" ${BOOTSTRAP_PROP_FILE}
         sed -ri "s![#]?(DB_DATABASE=)\S*!\1${DATABASE}!g" ${BOOTSTRAP_PROP_FILE}
+        sed -ri "s![#]?(DB_SCHEMA=)\S*!\1${SCHEMA}!g" ${BOOTSTRAP_PROP_FILE}
       fi
    fi
 fi

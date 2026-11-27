@@ -1,6 +1,9 @@
 package com.wugui.datax.admin.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -11,10 +14,12 @@ import java.util.Date;
  * Created by jingwk on 2020/05/24
  */
 @Data
+@TableName("job_project")
 public class JobProject {
 
+    @TableId(value = "id", type = IdType.AUTO)
     @Schema(description = "项目Id")
-    private int id;
+    private Integer id;
 
     @Schema(description = "项目名称")
     private String name;

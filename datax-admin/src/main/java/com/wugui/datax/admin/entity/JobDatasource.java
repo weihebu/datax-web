@@ -24,7 +24,7 @@ import java.util.Date;
 @TableName("job_jdbc_datasource")
 public class JobDatasource extends Model<JobDatasource> {
 
-    @TableId
+    @TableId(value = "id", type = IdType.AUTO)
     @Schema(description = "自增主键")
     private Long id;
 
