@@ -90,6 +90,7 @@ public class JobDatasourceController extends BaseController {
     @Operation(summary = "新增数据")
     @PostMapping
     public R<Boolean> insert(@RequestBody JobDatasource entity) {
+        validateJdbcUrlIfNeeded(entity);
         return success(this.jobJdbcDatasourceService.save(entity));
     }
 
@@ -102,6 +103,7 @@ public class JobDatasourceController extends BaseController {
     @PutMapping
     @Operation(summary = "修改数据")
     public R<Boolean> update(@RequestBody JobDatasource entity) {
+        validateJdbcUrlIfNeeded(entity);
         JobDatasource d = jobJdbcDatasourceService.getById(entity.getId());
         if (d != null && null != d.getJdbcUsername() && d.getJdbcUsername().equals(entity.getJdbcUsername())) {
             entity.setJdbcUsername(null);
@@ -138,6 +140,17 @@ public class JobDatasourceController extends BaseController {
     @PostMapping("/test")
     @Operation(summary = "测试数据")
     public R<Boolean> dataSourceTest(@RequestBody JobDatasource jobJdbcDatasource) throws IOException {
+        validateJdbcUrlIfNeeded(jobJdbcDatasource);
         return success(jobJdbcDatasourceService.dataSourceTest(jobJdbcDatasource));
+    }
+
+    private void validateJdbcUrlIfNeeded(JobDatasource ds) {
+        if (ds == null) {
+            return;
+        }
+        if (!com.wugui.datax.admin.util.JdbcConstants.MONGODB.equals(ds.getDatasource())
+                && org.apache.commons.lang3.StringUtils.isNotBlank(ds.getJdbcUrl())) {
+            com.wugui.datax.admin.util.SecurityValidator.validateJdbcUrl(ds.getJdbcUrl());
+        }
     }
 }

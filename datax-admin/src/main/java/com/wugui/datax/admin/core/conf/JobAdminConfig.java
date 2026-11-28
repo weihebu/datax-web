@@ -4,6 +4,10 @@ import com.wugui.datax.admin.core.alarm.AlarmProperties;
 import com.wugui.datax.admin.core.alarm.JobAlarmer;
 import com.wugui.datax.admin.core.scheduler.JobScheduler;
 import com.wugui.datax.admin.mapper.*;
+import com.wugui.datax.admin.util.AESUtil;
+import com.wugui.datax.admin.util.JwtTokenUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +27,8 @@ import javax.sql.DataSource;
 @Component
 public class JobAdminConfig implements InitializingBean, DisposableBean {
 
+    private static final Logger logger = LoggerFactory.getLogger(JobAdminConfig.class);
+
     private static JobAdminConfig adminConfig = null;
 
     public static JobAdminConfig getAdminConfig() {
@@ -38,8 +44,23 @@ public class JobAdminConfig implements InitializingBean, DisposableBean {
     public void afterPropertiesSet() throws Exception {
         adminConfig = this;
 
+        JwtTokenUtils.configure(jwtSecret, jwtExpirationSeconds);
+        logSecurityWarnings();
+
         xxlJobScheduler = new JobScheduler();
         xxlJobScheduler.init();
+    }
+
+    private void logSecurityWarnings() {
+        if (JwtTokenUtils.isUsingDefaultSecret()) {
+            logger.warn(">>>>>>>>>>> [SECURITY WARNING] datax.security.jwt.secret is using the default value! Set a strong JWT_SECRET in env.properties or environment variables in production.");
+        }
+        if (accessToken == null || accessToken.trim().isEmpty()) {
+            logger.warn(">>>>>>>>>>> [SECURITY WARNING] datax.job.accessToken is empty! Configure DATAX_ACCESS_TOKEN on both datax-admin and datax-executor in production.");
+        }
+        if (dataSourceAESKey == null || dataSourceAESKey.trim().isEmpty() || AESUtil.DEFAULT_AES_KEY.equals(dataSourceAESKey.trim())) {
+            logger.warn(">>>>>>>>>>> [SECURITY WARNING] datasource.aes.key is using the default value! Set DATASOURCE_AES_KEY in env.properties or environment variables for new deployments.");
+        }
     }
 
     @Override
@@ -72,8 +93,14 @@ public class JobAdminConfig implements InitializingBean, DisposableBean {
     @Value("${datax.job.lost-threshold-minutes:10}")
     private int lostThresholdMinutes;
 
-    @Value("${datasource.aes.key}")
+    @Value("${datasource.aes.key:AD42F6697B035B75}")
     private String dataSourceAESKey;
+
+    @Value("${datax.security.jwt.secret:datax_admin}")
+    private String jwtSecret;
+
+    @Value("${datax.security.jwt.expiration-seconds:86400}")
+    private long jwtExpirationSeconds;
 
     // dao, service
 

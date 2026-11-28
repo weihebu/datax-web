@@ -64,34 +64,40 @@ public class JobRegistryController extends BaseController {
 
         QueryWrapper<JobRegistry> queryWrapper = new QueryWrapper<>();
 
-        //排序 操作
+        //排序 操作（白名单校验，防止 ORDER BY SQL 注入）
         pageHelperParams.forEach((k, v) -> {
             switch (k) {
                 case "ascs":
-                    queryWrapper.orderByAsc(PageUtils.toUnderlineCase(Objects.toString(v, "")));
+                    for (String col : com.wugui.datax.admin.util.SecurityValidator.validateSortColumns(
+                            Objects.toString(v, ""), com.wugui.datax.admin.util.SecurityValidator.JOB_REGISTRY_COLUMNS)) {
+                        queryWrapper.orderByAsc(col);
+                    }
                     break;
                 case "descs":
-                    queryWrapper.orderByDesc(PageUtils.toUnderlineCase(Objects.toString(v, "")));
+                    for (String col : com.wugui.datax.admin.util.SecurityValidator.validateSortColumns(
+                            Objects.toString(v, ""), com.wugui.datax.admin.util.SecurityValidator.JOB_REGISTRY_COLUMNS)) {
+                        queryWrapper.orderByDesc(col);
+                    }
                     break;
             }
         });
 
-        //遍历进行字段查询条件组装
+        //遍历进行字段查询条件组装（白名单校验，防止任意列名注入）
         columnQueryMap.forEach((k, v) -> {
-            switch (k) {
-                case "datasourceName":
-                    queryWrapper.like(PageUtils.toUnderlineCase(k), v);
-                    break;
-                case "id":
-                    String idStr = Objects.toString(v, "");
-                    if (PageUtils.isLong(idStr)) {
-                        queryWrapper.eq(PageUtils.toUnderlineCase(k), Long.parseLong(idStr));
-                    } else {
-                        queryWrapper.eq(PageUtils.toUnderlineCase(k), v);
-                    }
-                    break;
-                default:
-                    queryWrapper.eq(PageUtils.toUnderlineCase(k), v);
+            String col = com.wugui.datax.admin.util.SecurityValidator.validateWhitelistedColumn(
+                    k, com.wugui.datax.admin.util.SecurityValidator.JOB_REGISTRY_COLUMNS);
+            if (col == null) {
+                return;
+            }
+            if ("id".equals(col)) {
+                String idStr = Objects.toString(v, "");
+                if (PageUtils.isLong(idStr)) {
+                    queryWrapper.eq(col, Long.parseLong(idStr));
+                } else {
+                    queryWrapper.eq(col, v);
+                }
+            } else {
+                queryWrapper.eq(col, v);
             }
         });
 

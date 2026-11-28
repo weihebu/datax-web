@@ -3,6 +3,7 @@ package com.wugui.datax.admin.controller;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wugui.datax.admin.util.PageUtils;
+import com.wugui.datax.admin.util.SecurityValidator;
 import com.wugui.datax.admin.util.ServletUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.BooleanUtils;
@@ -69,7 +70,7 @@ public class BaseForm {
     public Long getPageNo() {
         String pageNum = Objects.toString(this.get("current"), "");
         if (StringUtils.isNotEmpty(pageNum) && NumberUtils.isCreatable(pageNum)) {
-            this.current = Long.parseLong(pageNum);
+            this.current = Math.max(1L, Long.parseLong(pageNum));
         }
         return this.current;
     }
@@ -83,7 +84,8 @@ public class BaseForm {
         String pageSize = Objects.toString(this.get("size"), "");
 
         if (StringUtils.isNotEmpty(pageSize) && NumberUtils.isCreatable(pageSize) && !"null".equalsIgnoreCase(pageSize)) {
-            this.size = Long.parseLong(pageSize);
+            long parsed = Long.parseLong(pageSize);
+            this.size = parsed <= 0 ? 10L : Math.min(parsed, SecurityValidator.MAX_PAGE_SIZE);
         }
         return this.size;
     }
@@ -226,36 +228,45 @@ public class BaseForm {
         Map<String, Object> pageParams = PageUtils.filterPageParams(map);
         //过滤空值，分页查询相关的参数
         Map<String, Object> colQueryMap = PageUtils.filterColumnQueryParams(map);
-        //排序 操作
+        //排序 操作（白名单校验，防止 ORDER BY SQL 注入）
         pageParams.forEach((k, v) -> {
             switch (k) {
                 case "ascs":
-                    queryWrapper.orderByAsc(PageUtils.toUnderlineCase(Objects.toString(v, "")));
+                    for (String col : SecurityValidator.validateSortColumns(
+                            Objects.toString(v, ""), SecurityValidator.JOB_DATASOURCE_COLUMNS)) {
+                        queryWrapper.orderByAsc(col);
+                    }
                     break;
                 case "descs":
-                    queryWrapper.orderByDesc(PageUtils.toUnderlineCase(Objects.toString(v, "")));
+                    for (String col : SecurityValidator.validateSortColumns(
+                            Objects.toString(v, ""), SecurityValidator.JOB_DATASOURCE_COLUMNS)) {
+                        queryWrapper.orderByDesc(col);
+                    }
                     break;
             }
         });
 
-        //遍历进行字段查询条件组装
+        //遍历进行字段查询条件组装（白名单校验，防止任意列名 SQL 注入）
         colQueryMap.forEach((k, v) -> {
-            switch (k) {
-                case "pluginName":
-                case "datasourceName":
-                    queryWrapper.like(PageUtils.toUnderlineCase(k), v);
+            String col = SecurityValidator.validateWhitelistedColumn(k, SecurityValidator.JOB_DATASOURCE_COLUMNS);
+            if (col == null) {
+                return;
+            }
+            switch (col) {
+                case "datasource_name":
+                    queryWrapper.like(col, v);
                     break;
                 case "id":
                 case "status":
                     String numStr = Objects.toString(v, "");
                     if (PageUtils.isLong(numStr)) {
-                        queryWrapper.eq(PageUtils.toUnderlineCase(k), Long.parseLong(numStr));
+                        queryWrapper.eq(col, Long.parseLong(numStr));
                     } else {
-                        queryWrapper.eq(PageUtils.toUnderlineCase(k), v);
+                        queryWrapper.eq(col, v);
                     }
                     break;
                 default:
-                    queryWrapper.eq(PageUtils.toUnderlineCase(k), v);
+                    queryWrapper.eq(col, v);
             }
         });
 

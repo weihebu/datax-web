@@ -64,6 +64,7 @@ public class JobScheduleHelper {
                     PreparedStatement preparedStatement = null;
 
                     boolean preReadSuc = true;
+                    boolean txSuccess = false;
                     try {
 
                         conn = JobAdminConfig.getAdminConfig().getDataSource().getConnection();
@@ -140,32 +141,17 @@ public class JobScheduleHelper {
                         }
 
                         // tx stop
-
+                        txSuccess = true;
 
                     } catch (Exception e) {
                         if (!scheduleThreadToStop) {
                             logger.error(">>>>>>>>>>> datax-web, JobScheduleHelper#scheduleThread error", e);
                         }
                     } finally {
-
-                        // commit
-                        if (conn != null) {
+                        // close PreparedStatement before Connection
+                        if (null != preparedStatement) {
                             try {
-                                conn.commit();
-                            } catch (SQLException e) {
-                                if (!scheduleThreadToStop) {
-                                    logger.error(e.getMessage(), e);
-                                }
-                            }
-                            try {
-                                conn.setAutoCommit(connAutoCommit);
-                            } catch (SQLException e) {
-                                if (!scheduleThreadToStop) {
-                                    logger.error(e.getMessage(), e);
-                                }
-                            }
-                            try {
-                                conn.close();
+                                preparedStatement.close();
                             } catch (SQLException e) {
                                 if (!scheduleThreadToStop) {
                                     logger.error(e.getMessage(), e);
@@ -173,10 +159,30 @@ public class JobScheduleHelper {
                             }
                         }
 
-                        // close PreparedStatement
-                        if (null != preparedStatement) {
+                        // commit on success, rollback on exception
+                        if (conn != null) {
                             try {
-                                preparedStatement.close();
+                                if (txSuccess) {
+                                    conn.commit();
+                                } else {
+                                    conn.rollback();
+                                }
+                            } catch (SQLException e) {
+                                if (!scheduleThreadToStop) {
+                                    logger.error(e.getMessage(), e);
+                                }
+                            }
+                            if (connAutoCommit != null) {
+                                try {
+                                    conn.setAutoCommit(connAutoCommit);
+                                } catch (SQLException e) {
+                                    if (!scheduleThreadToStop) {
+                                        logger.error(e.getMessage(), e);
+                                    }
+                                }
+                            }
+                            try {
+                                conn.close();
                             } catch (SQLException e) {
                                 if (!scheduleThreadToStop) {
                                     logger.error(e.getMessage(), e);

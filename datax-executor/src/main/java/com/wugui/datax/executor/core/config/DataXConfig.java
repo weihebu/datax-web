@@ -26,20 +26,23 @@ public class DataXConfig {
     @Value("${datax.job.executor.appname}")
     private String appName;
 
-    @Value("${datax.job.executor.ip}")
+    @Value("${datax.job.executor.ip:}")
     private String ip;
 
-    @Value("${datax.job.executor.port}")
+    @Value("${datax.job.executor.port:9999}")
     private int port;
 
-    @Value("${datax.job.accessToken}")
+    @Value("${datax.job.accessToken:}")
     private String accessToken;
 
-    @Value("${datax.job.executor.logpath}")
+    @Value("${datax.job.executor.logpath:}")
     private String logPath;
 
-    @Value("${datax.job.executor.logretentiondays}")
+    @Value("${datax.job.executor.logretentiondays:30}")
     private int logRetentionDays;
+
+    @Value("${datax.executor.glue.enabled:false}")
+    private boolean glueEnabled;
 
 
     @Bean
@@ -51,6 +54,7 @@ public class DataXConfig {
         jobSpringExecutor.setIp(ip);
         jobSpringExecutor.setPort(port);
         jobSpringExecutor.setAccessToken(accessToken);
+        jobSpringExecutor.setGlueEnabled(glueEnabled);
         String dataXHomePath = SystemUtils.getDataXHomePath();
         if (StringUtils.isEmpty(logPath)) {
             logPath = dataXHomePath + DEFAULT_LOG_PATH;

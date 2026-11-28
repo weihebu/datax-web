@@ -35,6 +35,7 @@ public class JobExecutor {
     private String accessToken;
     private String logPath;
     private int logRetentionDays;
+    private boolean glueEnabled = false;
 
     public void setAdminAddresses(String adminAddresses) {
         this.adminAddresses = adminAddresses;
@@ -64,9 +65,21 @@ public class JobExecutor {
         this.logRetentionDays = logRetentionDays;
     }
 
+    public void setGlueEnabled(boolean glueEnabled) {
+        this.glueEnabled = glueEnabled;
+    }
+
+    public boolean isGlueEnabled() {
+        return glueEnabled;
+    }
+
 
     // ---------------------- start + stop ----------------------
     public void start() throws Exception {
+        if (accessToken == null || accessToken.trim().isEmpty()) {
+            logger.warn(">>>>>>>>>>> [SECURITY WARNING] datax.job.accessToken is empty! Configure DATAX_ACCESS_TOKEN on both datax-admin and datax-executor in production.");
+        }
+        logger.info(">>>>>>>>>>> datax-web executor security settings: glueEnabled={}", glueEnabled);
 
         // init logpath
         JobFileAppender.initLogPath(logPath);
@@ -98,7 +111,6 @@ public class JobExecutor {
         // destory jobThreadRepository
         if (jobThreadRepository.size() > 0) {
             for (Map.Entry<Integer, JobThread> item : jobThreadRepository.entrySet()) {
-                removeJobThread(item.getKey(), "web container destroy and kill the job.");
                 JobThread oldJobThread = removeJobThread(item.getKey(), "web container destroy and kill the job.");
                 // wait for job thread push result to callback queue
                 if (oldJobThread != null) {
@@ -178,7 +190,7 @@ public class JobExecutor {
         xxlRpcProviderFactory.setServiceRegistryParam(serviceRegistryParam);
 
         // add services
-        xxlRpcProviderFactory.addService(ExecutorBiz.class.getName(), null, new ExecutorBizImpl());
+        xxlRpcProviderFactory.addService(ExecutorBiz.class.getName(), null, new ExecutorBizImpl(glueEnabled));
 
         // start
         xxlRpcProviderFactory.start();

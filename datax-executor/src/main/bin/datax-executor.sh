@@ -42,15 +42,31 @@ EOF
 
 load_env(){
     LOG INFO "load environment variables"
-    while read line
+    while IFS= read -r line || [[ -n "${line}" ]]
     do
-        if [[ ! -z $(echo "${line}" | grep "=") ]]; then
-                key=${line%%=*}
-                value=${line#*=}
-                key1=$(echo ${key} | tr '.' '_')
-                if [ -z $(echo "${key1}" | grep -P '\s*#+.*') ]; then
-                        eval "${key1}=${value}"
-                fi
+        line="${line%$'\r'}"
+        # skip blank lines and comment lines
+        if [[ "${line}" =~ ^[[:space:]]*$ ]] || [[ "${line}" =~ ^[[:space:]]*# ]]; then
+            continue
+        fi
+        if [[ "${line}" == *"="* ]]; then
+            local key="${line%%=*}"
+            local value="${line#*=}"
+            key=$(printf '%s' "${key}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '.' '_')
+            value=$(printf '%s' "${value}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            # strip matching surrounding single or double quotes
+            if [[ "${value}" == \"*\" && "${value}" == *\" && ${#value} -ge 2 ]]; then
+                value="${value:1:${#value}-2}"
+            elif [[ "${value}" == \'*\' && "${value}" == *\' && ${#value} -ge 2 ]]; then
+                value="${value:1:${#value}-2}"
+            fi
+            # expand ${BIN} safely without eval so special characters in tokens/paths are preserved
+            value="${value//\$\{BIN\}/${BIN}}"
+            value="${value//\$BIN/${BIN}}"
+            if [[ "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+                printf -v "${key}" '%s' "${value}"
+                export "${key}"
+            fi
         fi
     done < "${BIN}/${ENV_FILE}"
 }

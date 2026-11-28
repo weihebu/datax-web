@@ -81,7 +81,36 @@ public class JobScheduler {
     }
 
     // ---------------------- executor-client ----------------------
-    private static ConcurrentMap<String, ExecutorBiz> executorBizRepository = new ConcurrentHashMap<>();
+    private static final com.github.benmanes.caffeine.cache.Cache<String, ExecutorBiz> executorBizRepository =
+            com.github.benmanes.caffeine.cache.Caffeine.newBuilder()
+                    .maximumSize(256)
+                    .expireAfterAccess(java.time.Duration.ofHours(2))
+                    .build();
+
+    /**
+     * Check whether an address belongs to any configured JobGroup (registered or manual) to defend against SSRF.
+     */
+    public static boolean isRegisteredExecutorAddress(String address) {
+        if (address == null || address.trim().isEmpty()) {
+            return false;
+        }
+        String target = address.trim();
+        JobAdminConfig config = JobAdminConfig.getAdminConfig();
+        if (config == null || config.getJobGroupMapper() == null) {
+            return false;
+        }
+        java.util.List<com.wugui.datax.admin.entity.JobGroup> groups = config.getJobGroupMapper().findAll();
+        if (groups == null) {
+            return false;
+        }
+        for (com.wugui.datax.admin.entity.JobGroup group : groups) {
+            java.util.List<String> registryList = group.getRegistryList();
+            if (registryList != null && registryList.contains(target)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public static ExecutorBiz getExecutorBiz(String address) throws Exception {
         // valid
@@ -91,7 +120,7 @@ public class JobScheduler {
 
         // load-cache
         address = address.trim();
-        ExecutorBiz executorBiz = executorBizRepository.get(address);
+        ExecutorBiz executorBiz = executorBizRepository.getIfPresent(address);
         if (executorBiz != null) {
             return executorBiz;
         }

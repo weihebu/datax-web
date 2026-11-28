@@ -305,16 +305,17 @@ public abstract class BaseQueryTool implements QueryToolInterface {
     @Override
     public List<String> getColumnNames(String tableName, String datasource) {
         List<String> res = Lists.newArrayList();
+        String safeTableName = com.wugui.datax.admin.util.SecurityValidator.validateExternalIdentifier(tableName, "表名");
         try (Connection conn = getConnection()) {
             // Fast path: direct system catalog query for PostgreSQL & MySQL (avoids SELECT * FROM partitioned/view WHERE 1=0)
             if (JdbcConstants.POSTGRESQL.equals(datasource) || JdbcConstants.MYSQL.equals(datasource)) {
-                List<String> catalogCols = queryColumnsFromCatalog(conn, tableName, datasource);
+                List<String> catalogCols = queryColumnsFromCatalog(conn, safeTableName, datasource);
                 if (!catalogCols.isEmpty()) {
                     return catalogCols;
                 }
             }
 
-            String querySql = sqlBuilder.getSQLQueryFields(tableName);
+            String querySql = sqlBuilder.getSQLQueryFields(safeTableName);
             logger.debug("querySql: {}", querySql);
             try (Statement stmt = conn.createStatement()) {
                 applyQueryTimeout(stmt);
@@ -407,7 +408,8 @@ public abstract class BaseQueryTool implements QueryToolInterface {
     @Override
     public List<String> getTableNames(String tableSchema) {
         List<String> tables = new ArrayList<>();
-        String sql = getSQLQueryTables(tableSchema);
+        String safeSchema = com.wugui.datax.admin.util.SecurityValidator.validateExternalIdentifier(tableSchema, "Schema");
+        String sql = getSQLQueryTables(safeSchema);
         if (StringUtils.isBlank(sql)) {
             return tables;
         }
@@ -475,28 +477,33 @@ public abstract class BaseQueryTool implements QueryToolInterface {
     @Override
     public List<String> getColumnsByQuerySql(String querySql) throws SQLException {
         List<String> res = Lists.newArrayList();
-        querySql = querySql.replace(";", "");
-        //拼装sql语句，在后面加上 where 1=0 即可
-        String sql = querySql.concat(" where 1=0");
-        //判断是否已有where，如果是，则加 and 1=0
-        String lowerSql = querySql.toLowerCase();
-        if (lowerSql.contains(")")) {
-            if (lowerSql.substring(lowerSql.lastIndexOf(")")).contains("where")) {
-                sql = querySql.concat(" and 1=0");
+        String cleanedSql = com.wugui.datax.admin.util.SecurityValidator.validateReadOnlySelectSql(querySql);
+        // Wrap as read-only zero-row subquery so GROUP BY / ORDER BY / LIMIT / existing WHERE all work safely
+        String probeSql = "SELECT * FROM (" + cleanedSql + ") datax_meta_q WHERE 1=0";
+        try (Connection conn = getConnection()) {
+            Boolean previousReadOnly = null;
+            try {
+                previousReadOnly = conn.isReadOnly();
+                conn.setReadOnly(true);
+            } catch (SQLException ignored) {
+                // Some JDBC drivers do not support toggling readOnly dynamically
             }
-        } else {
-            if (lowerSql.contains("where")) {
-                sql = querySql.concat(" and 1=0");
-            }
-        }
-        try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement()) {
-            applyQueryTimeout(stmt);
-            try (ResultSet rs = stmt.executeQuery(sql)) {
-                ResultSetMetaData metaData = rs.getMetaData();
-                int columnCount = metaData.getColumnCount();
-                for (int i = 1; i <= columnCount; i++) {
-                    res.add(metaData.getColumnName(i));
+            try (Statement stmt = conn.createStatement()) {
+                applyQueryTimeout(stmt);
+                try (ResultSet rs = stmt.executeQuery(probeSql)) {
+                    ResultSetMetaData metaData = rs.getMetaData();
+                    int columnCount = metaData.getColumnCount();
+                    for (int i = 1; i <= columnCount; i++) {
+                        res.add(metaData.getColumnName(i));
+                    }
+                }
+            } finally {
+                if (previousReadOnly != null) {
+                    try {
+                        conn.setReadOnly(previousReadOnly);
+                    } catch (SQLException ignored) {
+                        // ignore reset error
+                    }
                 }
             }
         }
@@ -506,7 +513,9 @@ public abstract class BaseQueryTool implements QueryToolInterface {
     @Override
     public long getMaxIdVal(String tableName, String primaryKey) {
         long maxVal = 0;
-        String sql = getSQLMaxID(tableName, primaryKey);
+        String safeTable = com.wugui.datax.admin.util.SecurityValidator.validateExternalIdentifier(tableName, "表名");
+        String safePk = com.wugui.datax.admin.util.SecurityValidator.validateExternalIdentifier(primaryKey, "主键字段");
+        String sql = getSQLMaxID(safeTable, safePk);
         try (Connection conn = getConnection();
              Statement stmt = conn.createStatement()) {
             applyQueryTimeout(stmt);

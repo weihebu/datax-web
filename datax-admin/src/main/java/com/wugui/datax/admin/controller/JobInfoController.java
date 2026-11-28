@@ -38,11 +38,13 @@ public class JobInfoController extends BaseController {
 
     @GetMapping("/pageList")
     @Operation(summary = "任务列表")
-    public ReturnT<Map<String, Object>> pageList(@RequestParam(required = false, defaultValue = "0") int current,
+    public ReturnT<Map<String, Object>> pageList(@RequestParam(required = false, defaultValue = "1") int current,
                                                  @RequestParam(required = false, defaultValue = "10") int size,
                                                  int jobGroup, int triggerStatus, String jobDesc, String glueType, Integer[] projectIds) {
 
-        return new ReturnT<>(jobService.pageList((current - 1) * size, size, jobGroup, triggerStatus, jobDesc, glueType, 0, projectIds));
+        int safeSize = com.wugui.datax.admin.util.SecurityValidator.clampPageSize(size);
+        int offset = com.wugui.datax.admin.util.SecurityValidator.computeOffset(current, safeSize);
+        return new ReturnT<>(jobService.pageList(offset, safeSize, jobGroup, triggerStatus, jobDesc, glueType, 0, projectIds));
     }
 
     @GetMapping("/list")

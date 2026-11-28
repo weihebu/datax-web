@@ -4,9 +4,15 @@ import com.wugui.datatx.core.biz.model.ReturnT;
 import com.wugui.datax.admin.core.util.I18nUtil;
 import com.wugui.datax.admin.entity.JobUser;
 import com.wugui.datax.admin.mapper.JobUserMapper;
+import com.wugui.datax.admin.util.SecurityValidator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
@@ -32,14 +38,17 @@ public class UserController {
     private BCryptPasswordEncoder bCryptPasswordEncoder;
 
     @GetMapping("/pageList")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "用户列表")
     public ReturnT<Map<String, Object>> pageList(@RequestParam(required = false, defaultValue = "1") int current,
                                                  @RequestParam(required = false, defaultValue = "10") int size,
                                                  String username) {
 
+        int safeSize = SecurityValidator.clampPageSize(size);
+        int offset = SecurityValidator.computeOffset(current, safeSize);
         // page list
-        List<JobUser> list = jobUserMapper.pageList((current - 1) * size, size, username);
-        int recordsTotal = jobUserMapper.pageListCount((current - 1) * size, size, username);
+        List<JobUser> list = jobUserMapper.pageList(offset, safeSize, username);
+        int recordsTotal = jobUserMapper.pageListCount(offset, safeSize, username);
 
         // package result
         Map<String, Object> maps = new HashMap<>();
@@ -50,6 +59,7 @@ public class UserController {
     }
 
     @GetMapping("/list")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "用户列表")
     public ReturnT<List<JobUser>> list(String username) {
 
@@ -59,12 +69,14 @@ public class UserController {
     }
 
     @GetMapping("/getUserById")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "根据id获取用户")
     public ReturnT<JobUser> selectById(@RequestParam("userId") Integer userId) {
         return new ReturnT<>(jobUserMapper.getUserById(userId));
     }
 
     @PostMapping("/add")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "添加用户")
     public ReturnT<String> add(@RequestBody JobUser jobUser) {
 
@@ -98,6 +110,7 @@ public class UserController {
     }
 
     @PostMapping(value = "/update")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "更新用户信息")
     public ReturnT<String> update(@RequestBody JobUser jobUser) {
         if (StringUtils.hasText(jobUser.getPassword())) {
@@ -119,8 +132,14 @@ public class UserController {
     }
 
     @RequestMapping(value = "/remove", method = RequestMethod.POST)
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "删除用户")
     public ReturnT<String> remove(int id) {
+        JobUser target = jobUserMapper.getUserById(id);
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (target != null && auth != null && target.getUsername() != null && target.getUsername().equals(auth.getName())) {
+            return new ReturnT<>(FAIL_CODE, "不允许删除当前登录账号");
+        }
         int result = jobUserMapper.delete(id);
         return result != 1 ? ReturnT.FAIL : ReturnT.SUCCESS;
     }
@@ -136,11 +155,39 @@ public class UserController {
         if (!(password.length() >= 4 && password.length() <= 20)) {
             return new ReturnT<>(FAIL_CODE, I18nUtil.getString("system_length_limit") + "[4-20]");
         }
+
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String currentUsername = auth != null ? auth.getName() : null;
+        boolean isAdmin = isAdminAuthentication(auth);
+
+        String targetUsername = StringUtils.hasText(jobUser.getUsername()) ? jobUser.getUsername().trim() : currentUsername;
+        if (!StringUtils.hasText(targetUsername)) {
+            return new ReturnT<>(FAIL_CODE, "用户名不可为空");
+        }
+        if (!isAdmin && !targetUsername.equals(currentUsername)) {
+            throw new AccessDeniedException("无权修改其他用户的密码");
+        }
+
         // do write
-        JobUser existUser = jobUserMapper.loadByUserName(jobUser.getUsername());
+        JobUser existUser = jobUserMapper.loadByUserName(targetUsername);
+        if (existUser == null) {
+            return new ReturnT<>(FAIL_CODE, "用户不存在");
+        }
         existUser.setPassword(bCryptPasswordEncoder.encode(password));
         jobUserMapper.update(existUser);
         return ReturnT.SUCCESS;
+    }
+
+    private boolean isAdminAuthentication(Authentication auth) {
+        if (auth == null || auth.getAuthorities() == null) {
+            return false;
+        }
+        for (GrantedAuthority authority : auth.getAuthorities()) {
+            if ("ROLE_ADMIN".equals(authority.getAuthority())) {
+                return true;
+            }
+        }
+        return false;
     }
 
 }

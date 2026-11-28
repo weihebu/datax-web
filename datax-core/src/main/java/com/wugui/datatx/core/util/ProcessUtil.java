@@ -1,16 +1,15 @@
 package com.wugui.datatx.core.util;
 
-import com.sun.jna.Platform;
 import com.wugui.datatx.core.log.JobLogger;
-import com.wugui.datatx.core.thread.JobThread;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * ProcessUtil
@@ -19,10 +18,10 @@ import java.nio.charset.StandardCharsets;
  * @version 1.0
  * @since 2019/11/09
  */
-
 public class ProcessUtil {
 
-    private static Logger logger = LoggerFactory.getLogger(JobThread.class);
+    private static final Logger logger = LoggerFactory.getLogger(ProcessUtil.class);
+    private static final Pattern POSITIVE_PID_PATTERN = Pattern.compile("^[1-9]\\d{0,9}$");
 
     public static String getProcessId(Process process) {
         if (process == null) {
@@ -37,48 +36,74 @@ public class ProcessUtil {
     }
 
     /**
-     * 关闭Linux进程
+     * 安全终止指定 PID 及其所有子进程树（兼容 Linux / Windows，消除 shell 命令拼接与孤儿进程残留）
      *
-     * @param pid 进程的PID
+     * @param pid 进程的正整数 PID
      */
     public static boolean killProcessByPid(String pid) {
-        if (StringUtils.isEmpty(pid) || "-1".equals(pid)) {
-            throw new RuntimeException("Pid ==" + pid);
+        if (StringUtils.isBlank(pid) || !POSITIVE_PID_PATTERN.matcher(pid.trim()).matches()) {
+            throw new IllegalArgumentException("Invalid process id: " + pid);
         }
-        Process process = null;
-        BufferedReader reader = null;
-        boolean result;
-        ProcessBuilder processBuilder;
-        if (Platform.isWindows()) {
-            processBuilder = new ProcessBuilder("cmd.exe", "/c", "taskkill", "/PID", pid, "/F", "/T");
-        } else {
-            processBuilder = new ProcessBuilder("kill", pid);
+        long targetPid = Long.parseLong(pid.trim());
+        long currentPid = ProcessHandle.current().pid();
+        if (targetPid == currentPid) {
+            throw new IllegalArgumentException("Refusing to terminate current executor JVM process: " + targetPid);
         }
+
+        Optional<ProcessHandle> optionalHandle = ProcessHandle.of(targetPid);
+        if (optionalHandle.isEmpty()) {
+            JobLogger.log("Process {} already exited.", targetPid);
+            return true;
+        }
+
+        ProcessHandle rootHandle = optionalHandle.get();
+        List<ProcessHandle> descendants = rootHandle.descendants().collect(Collectors.toList());
+
+        // 1. Graceful termination (children first, then root)
+        for (int i = descendants.size() - 1; i >= 0; i--) {
+            descendants.get(i).destroy();
+        }
+        rootHandle.destroy();
+
         try {
-            //杀掉进程
-            process = processBuilder.start();
-            reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
-            String line;
-            while ((line = reader.readLine()) != null) {
-                JobLogger.log(line);
-            }
-            result = true;
-        } catch (Exception e) {
-            logger.error("kill pid error", e);
-            result = false;
-        } finally {
-            if (process != null) {
-                process.destroy();
-            }
-            if (reader != null) {
-                try {
-                    reader.close();
-                } catch (IOException e) {
-                    logger.error("reader close error", e);
-                }
+            rootHandle.onExit().get(3, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+            // Fall through to forcible destroy
+        }
+
+        // 2. Forcible termination for any remaining alive processes in the tree
+        for (int i = descendants.size() - 1; i >= 0; i--) {
+            ProcessHandle child = descendants.get(i);
+            if (child.isAlive()) {
+                child.destroyForcibly();
             }
         }
-        return result;
+        if (rootHandle.isAlive()) {
+            rootHandle.destroyForcibly();
+            try {
+                rootHandle.onExit().get(2, TimeUnit.SECONDS);
+            } catch (Exception ignored) {
+                // ignore wait timeout
+            }
+        }
+
+        boolean terminated = !rootHandle.isAlive();
+        JobLogger.log("Terminate process tree pid={} (descendants={}), result={}", targetPid, descendants.size(), terminated);
+        return terminated;
     }
 
+    /**
+     * Helper to forcefully terminate a Java Process and all its descendants.
+     */
+    public static void destroyProcessTree(Process process) {
+        if (process == null) {
+            return;
+        }
+        try {
+            process.descendants().forEach(ProcessHandle::destroyForcibly);
+        } catch (Exception e) {
+            logger.debug("Error destroying descendant processes", e);
+        }
+        process.destroyForcibly();
+    }
 }

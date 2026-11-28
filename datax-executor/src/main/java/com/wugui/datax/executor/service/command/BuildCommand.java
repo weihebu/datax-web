@@ -25,18 +25,28 @@ import static com.wugui.datax.executor.service.jobhandler.DataXConstant.*;
  */
 public class BuildCommand {
 
+    private static volatile String cachedDefaultPythonBin;
+
+    /**
+     * DataX command build (uses auto-detected python3/python executable)
+     */
+    public static String[] buildDataXExecutorCmd(TriggerParam tgParam, String tmpFilePath, String dataXPyPath) {
+        return buildDataXExecutorCmd(tgParam, tmpFilePath, dataXPyPath, null);
+    }
+
     /**
      * DataX command build
      * @param tgParam
      * @param tmpFilePath
      * @param dataXPyPath
+     * @param configuredPythonBin optional explicit python executable (e.g. python3 or /usr/bin/python3)
      * @return
      */
-    public static String[] buildDataXExecutorCmd(TriggerParam tgParam, String tmpFilePath, String dataXPyPath) {
+    public static String[] buildDataXExecutorCmd(TriggerParam tgParam, String tmpFilePath, String dataXPyPath, String configuredPythonBin) {
         // command process
         //"--loglevel=debug"
         List<String> cmdArr = new ArrayList<>();
-        cmdArr.add("python");
+        cmdArr.add(resolvePythonExecutable(configuredPythonBin));
         String dataXHomePath = SystemUtils.getDataXHomePath();
         if (StringUtils.isNotEmpty(dataXHomePath)) {
             dataXPyPath = dataXHomePath.contains("bin") ? dataXHomePath + DEFAULT_DATAX_PY : dataXHomePath + "bin" + File.separator + DEFAULT_DATAX_PY;
@@ -47,19 +57,63 @@ public class BuildCommand {
             cmdArr.add(doc.replaceAll(SPLIT_SPACE, TRANSFORM_SPLIT_SPACE));
         }
         cmdArr.add(tmpFilePath);
-        return cmdArr.toArray(new String[cmdArr.size()]);
+        return cmdArr.toArray(new String[0]);
+    }
+
+    public static String resolvePythonExecutable(String configuredPythonBin) {
+        if (StringUtils.isNotBlank(configuredPythonBin)) {
+            String candidate = configuredPythonBin.trim();
+            validateNoControlChars("python-bin", candidate);
+            return candidate;
+        }
+        String cached = cachedDefaultPythonBin;
+        if (cached != null) {
+            return cached;
+        }
+        String resolved = isExecutableAvailable("python3") ? "python3" : "python";
+        cachedDefaultPythonBin = resolved;
+        return resolved;
+    }
+
+    private static boolean isExecutableAvailable(String cmd) {
+        try {
+            Process p = new ProcessBuilder(cmd, "--version").redirectErrorStream(true).start();
+            boolean finished = p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+            if (!finished) {
+                p.destroyForcibly();
+                return false;
+            }
+            return p.exitValue() == 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void validateNoControlChars(String fieldName, String value) {
+        if (value == null) {
+            return;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '\r' || c == '\n' || c == '\0') {
+                throw new IllegalArgumentException("Illegal control character in " + fieldName);
+            }
+        }
     }
 
     private static String buildDataXParam(TriggerParam tgParam) {
         StringBuilder doc = new StringBuilder();
         String jvmParam = StringUtils.isNotBlank(tgParam.getJvmParam()) ? tgParam.getJvmParam().trim() : tgParam.getJvmParam();
+        validateNoControlChars("jvmParam", jvmParam);
         String partitionStr = tgParam.getPartitionInfo();
+        validateNoControlChars("partitionInfo", partitionStr);
         if (StringUtils.isNotBlank(jvmParam)) {
             doc.append(JVM_CM).append(TRANSFORM_QUOTES).append(jvmParam).append(TRANSFORM_QUOTES);
         }
 
         Integer incrementType = tgParam.getIncrementType();
         String replaceParam = StringUtils.isNotBlank(tgParam.getReplaceParam()) ? tgParam.getReplaceParam().trim() : null;
+        validateNoControlChars("replaceParam", replaceParam);
 
         if (incrementType != null && replaceParam != null) {
 

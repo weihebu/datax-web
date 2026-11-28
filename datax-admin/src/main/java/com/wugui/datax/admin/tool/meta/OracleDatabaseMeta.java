@@ -25,12 +25,14 @@ public class OracleDatabaseMeta extends BaseDatabaseMeta implements DatabaseInte
 
     @Override
     public String getSQLQueryComment(String schemaName, String tableName, String columnName) {
+        String safeTable = tableName != null ? tableName.replace("'", "''") : "";
+        String safeCol = columnName != null ? columnName.replace("'", "''") : "";
         return String.format("select B.comments \n" +
                 "  from user_tab_columns A, user_col_comments B\n" +
                 " where a.COLUMN_NAME = b.column_name\n" +
                 "   and A.Table_Name = B.Table_Name\n" +
                 "   and A.Table_Name = upper('%s')\n" +
-                "   AND A.column_name  = '%s'", tableName, columnName);
+                "   AND A.column_name  = '%s'", safeTable, safeCol);
     }
 
     @Override

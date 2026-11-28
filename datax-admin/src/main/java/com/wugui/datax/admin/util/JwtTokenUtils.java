@@ -33,19 +33,19 @@ public class JwtTokenUtils {
 
     public static final String TOKEN_HEADER = "Authorization";
     public static final String TOKEN_PREFIX = "Bearer ";
+    public static final String DEFAULT_SECRET = "datax_admin";
 
-    private static final String SECRET = "datax_admin";
-    private static final SecretKey SECRET_KEY = initSecretKey(SECRET);
     private static final String ISS = "admin";
 
     // 角色的key
     private static final String ROLE_CLAIMS = "rol";
 
-    // 过期时间是86400秒，既是24个小时
-    private static final long EXPIRATION = 86400L;
+    // 默认过期时间86400秒（24小时）
+    private static final long DEFAULT_EXPIRATION = 86400L;
 
-    // 选择了记住我之后的过期时间为7天
-    private static final long EXPIRATION_REMEMBER = 7 * EXPIRATION;
+    private static volatile String currentSecret = DEFAULT_SECRET;
+    private static volatile SecretKey secretKey = initSecretKey(DEFAULT_SECRET);
+    private static volatile long expirationSeconds = DEFAULT_EXPIRATION;
 
     private static final Serializer<Map<String, ?>> JACKSON_SERIALIZER = new AbstractSerializer<>() {
         @Override
@@ -66,6 +66,20 @@ public class JwtTokenUtils {
         }
     };
 
+    /**
+     * Configure JWT signing secret and token TTL (invoked at Spring startup by JobAdminConfig).
+     */
+    public static void configure(String secret, long ttlSeconds) {
+        String effectiveSecret = (secret != null && !secret.trim().isEmpty()) ? secret.trim() : DEFAULT_SECRET;
+        currentSecret = effectiveSecret;
+        secretKey = initSecretKey(effectiveSecret);
+        expirationSeconds = ttlSeconds > 0 ? ttlSeconds : DEFAULT_EXPIRATION;
+    }
+
+    public static boolean isUsingDefaultSecret() {
+        return DEFAULT_SECRET.equals(currentSecret);
+    }
+
     private static SecretKey initSecretKey(String secret) {
         try {
             byte[] keyBytes = MessageDigest.getInstance("SHA-512").digest(secret.getBytes(StandardCharsets.UTF_8));
@@ -77,7 +91,8 @@ public class JwtTokenUtils {
 
     // 创建token
     public static String createToken(Integer id, String username, String role, boolean isRememberMe) {
-        long expiration = isRememberMe ? EXPIRATION_REMEMBER : EXPIRATION;
+        long baseExp = expirationSeconds;
+        long expiration = isRememberMe ? 7L * baseExp : baseExp;
         HashMap<String, Object> map = new HashMap<>();
         map.put(ROLE_CLAIMS, role);
         Date now = new Date();
@@ -87,9 +102,45 @@ public class JwtTokenUtils {
                 .issuer(ISS)
                 .subject(id + SPLIT_COMMA + username)
                 .issuedAt(now)
-                .expiration(new Date(now.getTime() + expiration * 1000))
-                .signWith(SECRET_KEY, Jwts.SIG.HS512)
+                .expiration(new Date(now.getTime() + expiration * 1000L))
+                .signWith(secretKey, Jwts.SIG.HS512)
                 .compact();
+    }
+
+    /**
+     * Verify signature and expiration once, returning parsed Claims.
+     */
+    public static Claims parseClaims(String token) {
+        return Jwts.parser()
+                .json(JACKSON_DESERIALIZER)
+                .verifyWith(secretKey)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+
+    public static String extractUsername(Claims claims) {
+        if (claims == null || claims.getSubject() == null) {
+            return null;
+        }
+        String[] parts = claims.getSubject().split(SPLIT_COMMA, 2);
+        return parts.length > 1 ? parts[1] : null;
+    }
+
+    public static Integer extractUserId(Claims claims) {
+        if (claims == null || claims.getSubject() == null) {
+            return null;
+        }
+        String[] parts = claims.getSubject().split(SPLIT_COMMA, 2);
+        return parts.length > 0 ? Integer.parseInt(parts[0]) : null;
+    }
+
+    public static String extractUserRole(Claims claims) {
+        if (claims == null) {
+            return null;
+        }
+        Object role = claims.get(ROLE_CLAIMS);
+        return role != null ? role.toString() : null;
     }
 
     // 从token中获取用户名
@@ -119,11 +170,6 @@ public class JwtTokenUtils {
     }
 
     private static Claims getTokenBody(String token) {
-        return Jwts.parser()
-                .json(JACKSON_DESERIALIZER)
-                .verifyWith(SECRET_KEY)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        return parseClaims(token);
     }
 }

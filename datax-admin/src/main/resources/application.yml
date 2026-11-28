@@ -94,7 +94,7 @@ logging:
 #datax-job, access token
 datax:
   job:
-    accessToken:
+    accessToken: ${DATAX_ACCESS_TOKEN:}
     #i18n (default empty as chinese, "en" as english)
     i18n:
     ## triggerpool max size
@@ -146,7 +146,19 @@ datax:
       enabled: ${METADATA_CACHE_ENABLED:true}
       ### 元数据缓存有效期（秒，默认 300s=5分钟，修改/删除数据源自动失效）
       ttl-seconds: ${METADATA_CACHE_TTL_SECONDS:300}
+  security:
+    ### 是否对外暴露 Swagger UI 与 OpenAPI 文档（生产建议设为 false）
+    swagger-enabled: ${SWAGGER_ENABLED:true}
+    jwt:
+      ### JWT 签名密钥（生产环境强烈建议修改为高熵随机密钥）
+      secret: ${JWT_SECRET:datax_admin}
+      ### JWT 有效期（秒，默认 24 小时；勾选记住我为 7 倍）
+      expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
+    cors:
+      ### CORS 允许来源（多个逗号分隔，默认 *）
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
 
 datasource:
   aes:
-    key: AD42F6697B035B75
+    ### 外部数据源密码加密密钥（新写入走 AES-256-GCM，解密自动兼容老 ECB 密文）
+    key: ${DATASOURCE_AES_KEY:AD42F6697B035B75}

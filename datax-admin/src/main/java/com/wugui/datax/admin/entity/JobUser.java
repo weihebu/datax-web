@@ -1,5 +1,6 @@
 package com.wugui.datax.admin.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.util.StringUtils;
 
@@ -12,6 +13,7 @@ public class JobUser {
     @Schema(description = "账号")
     private String username;
     @Schema(description = "密码")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
     @Schema(description = "角色：0-普通用户、1-管理员")
     private String role;
@@ -60,7 +62,7 @@ public class JobUser {
 
     // plugin
     public boolean validPermission(int jobGroup) {
-        if ("1".equals(this.role)) {
+        if ("1".equals(this.role) || "ROLE_ADMIN".equals(this.role)) {
             return true;
         } else {
             if (StringUtils.hasText(this.permission)) {

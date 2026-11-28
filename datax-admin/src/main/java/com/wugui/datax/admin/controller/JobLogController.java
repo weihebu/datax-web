@@ -40,7 +40,7 @@ public class JobLogController {
     @GetMapping("/pageList")
     @Operation(summary = "运行日志列表")
     public ReturnT<Map<String, Object>> pageList(
-            @RequestParam(required = false, defaultValue = "0") int current,
+            @RequestParam(required = false, defaultValue = "1") int current,
             @RequestParam(required = false, defaultValue = "10") int size,
             int jobGroup, int jobId, int logStatus, String filterTime) {
 
@@ -55,9 +55,11 @@ public class JobLogController {
             }
         }
 
+        int safeSize = com.wugui.datax.admin.util.SecurityValidator.clampPageSize(size);
+        int offset = com.wugui.datax.admin.util.SecurityValidator.computeOffset(current, safeSize);
         // page query
-        List<JobLog> data = jobLogMapper.pageList((current - 1) * size, size, jobGroup, jobId, triggerTimeStart, triggerTimeEnd, logStatus);
-        int cnt = jobLogMapper.pageListCount((current - 1) * size, size, jobGroup, jobId, triggerTimeStart, triggerTimeEnd, logStatus);
+        List<JobLog> data = jobLogMapper.pageList(offset, safeSize, jobGroup, jobId, triggerTimeStart, triggerTimeEnd, logStatus);
+        int cnt = jobLogMapper.pageListCount(offset, safeSize, jobGroup, jobId, triggerTimeStart, triggerTimeEnd, logStatus);
 
         // package result
         Map<String, Object> maps = new HashMap<>();
@@ -71,13 +73,26 @@ public class JobLogController {
     @Operation(summary = "运行日志详情")
     public ReturnT<LogResult> logDetailCat(String executorAddress, long triggerTime, long logId, int fromLineNum) {
         try {
-            ExecutorBiz executorBiz = JobScheduler.getExecutorBiz(executorAddress);
+            JobLog jobLog = jobLogMapper.load(logId);
+            String trustedAddress;
+            if (jobLog != null && jobLog.getExecutorAddress() != null && !jobLog.getExecutorAddress().trim().isEmpty()) {
+                trustedAddress = jobLog.getExecutorAddress().trim();
+            } else {
+                // Reject arbitrary unregistered executorAddress to prevent SSRF
+                if (!JobScheduler.isRegisteredExecutorAddress(executorAddress)) {
+                    return new ReturnT<>(ReturnT.FAIL_CODE, "无效或未注册的执行器地址");
+                }
+                trustedAddress = executorAddress.trim();
+            }
+            ExecutorBiz executorBiz = JobScheduler.getExecutorBiz(trustedAddress);
             ReturnT<LogResult> logResult = executorBiz.log(triggerTime, logId, fromLineNum);
 
             // is end
             if (logResult.getContent() != null && fromLineNum > logResult.getContent().getToLineNum()) {
-                JobLog jobLog = jobLogMapper.load(logId);
-                if (jobLog.getHandleCode() > 0) {
+                if (jobLog == null) {
+                    jobLog = jobLogMapper.load(logId);
+                }
+                if (jobLog != null && jobLog.getHandleCode() > 0) {
                     logResult.getContent().setEnd(true);
                 }
             }
@@ -85,7 +100,7 @@ public class JobLogController {
             return logResult;
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
-            return new ReturnT<>(ReturnT.FAIL_CODE, e.getMessage());
+            return new ReturnT<>(ReturnT.FAIL_CODE, "获取执行日志失败，请确认执行器在线");
         }
     }
 
@@ -94,6 +109,9 @@ public class JobLogController {
     public ReturnT<String> logKill(int id) {
         // base check
         JobLog log = jobLogMapper.load(id);
+        if (log == null) {
+            return new ReturnT<>(500, I18nUtil.getString("joblog_kill_log_limit"));
+        }
         JobInfo jobInfo = jobInfoMapper.loadById(log.getJobId());
         if (jobInfo == null) {
             return new ReturnT<>(500, I18nUtil.getString("jobinfo_glue_jobid_invalid"));

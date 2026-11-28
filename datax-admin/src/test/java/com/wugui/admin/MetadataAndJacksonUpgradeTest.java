@@ -146,10 +146,11 @@ public class MetadataAndJacksonUpgradeTest {
 
         String encrypted = JSONUtils.changeJson(rawJobJson, JSONUtils.encrypt);
         Assertions.assertNotNull(encrypted);
+        Assertions.assertFalse(encrypted.contains("src_user"));
         Assertions.assertFalse(encrypted.contains("src_password_123"));
+        Assertions.assertFalse(encrypted.contains("dst_user"));
         Assertions.assertFalse(encrypted.contains("dst_password_456"));
-        Assertions.assertTrue(encrypted.contains(AESUtil.encrypt("src_password_123")));
-        Assertions.assertTrue(encrypted.contains(AESUtil.encrypt("dst_user")));
+        Assertions.assertTrue(encrypted.contains("\"v2:"));
 
         String decrypted = JSONUtils.changeJson(encrypted, JSONUtils.decrypt);
         Assertions.assertNotNull(decrypted);

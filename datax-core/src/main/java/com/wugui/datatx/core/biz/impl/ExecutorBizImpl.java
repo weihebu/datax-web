@@ -26,6 +26,24 @@ import java.util.Date;
 public class ExecutorBizImpl implements ExecutorBiz {
     private static Logger logger = LoggerFactory.getLogger(ExecutorBizImpl.class);
 
+    private volatile boolean glueEnabled;
+
+    public ExecutorBizImpl() {
+        this(false);
+    }
+
+    public ExecutorBizImpl(boolean glueEnabled) {
+        this.glueEnabled = glueEnabled;
+    }
+
+    public boolean isGlueEnabled() {
+        return glueEnabled;
+    }
+
+    public void setGlueEnabled(boolean glueEnabled) {
+        this.glueEnabled = glueEnabled;
+    }
+
     @Override
     public ReturnT<String> beat() {
         return ReturnT.SUCCESS;
@@ -95,6 +113,10 @@ public class ExecutorBizImpl implements ExecutorBiz {
             }
 
         } else if (GlueTypeEnum.GLUE_GROOVY == glueTypeEnum) {
+            if (!glueEnabled) {
+                logger.warn(">>>>>>>>>>> datax-web executor rejected GLUE_GROOVY jobId={} because datax.executor.glue.enabled=false", triggerParam.getJobId());
+                return new ReturnT<>(ReturnT.FAIL_CODE, "GLUE script execution is disabled on this executor (set datax.executor.glue.enabled=true to enable).");
+            }
 
             // valid old jobThread
             if (jobThread != null &&
@@ -118,6 +140,11 @@ public class ExecutorBizImpl implements ExecutorBiz {
                 }
             }
         } else if (glueTypeEnum != null && glueTypeEnum.isScript()) {
+            if (!glueEnabled) {
+                logger.warn(">>>>>>>>>>> datax-web executor rejected script glueType={} jobId={} because datax.executor.glue.enabled=false",
+                        glueTypeEnum, triggerParam.getJobId());
+                return new ReturnT<>(ReturnT.FAIL_CODE, "GLUE script execution is disabled on this executor (set datax.executor.glue.enabled=true to enable).");
+            }
 
             // valid old jobThread
             if (jobThread != null &&

@@ -49,11 +49,16 @@ public class JWTAuthenticationFilter extends UsernamePasswordAuthenticationFilte
         // 从输入流中获取到登录的信息
         try {
             LoginUser loginUser = JacksonUtil.getInstance().readValue(request.getInputStream(), LoginUser.class);
+            if (loginUser == null) {
+                rememberMe.remove();
+                return null;
+            }
             rememberMe.set(loginUser.getRememberMe());
             return authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(loginUser.getUsername(), loginUser.getPassword(), new ArrayList<>())
             );
         } catch (IOException | JacksonException e) {
+            rememberMe.remove();
             log.error("attemptAuthentication error", e);
             return null;
         }

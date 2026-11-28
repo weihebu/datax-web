@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -38,6 +39,7 @@ public class JobGroupController {
     }
 
     @PostMapping("/save")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "新建执行器")
     public ReturnT<String> save(@RequestBody JobGroup jobGroup) {
 
@@ -68,6 +70,7 @@ public class JobGroupController {
     }
 
     @PostMapping("/update")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "更新执行器")
     public ReturnT<String> update(@RequestBody JobGroup jobGroup) {
         // valid
@@ -133,6 +136,7 @@ public class JobGroupController {
     }
 
     @PostMapping("/remove")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "移除执行器")
     public ReturnT<String> remove(int id) {
 

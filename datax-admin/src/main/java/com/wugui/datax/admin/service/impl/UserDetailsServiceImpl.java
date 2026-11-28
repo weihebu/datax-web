@@ -24,6 +24,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String s) throws UsernameNotFoundException {
         JobUser user = jobUserMapper.loadByUserName(s);
+        if (user == null) {
+            throw new UsernameNotFoundException("User not found: " + s);
+        }
         return new JwtUser(user);
     }
 

@@ -18,6 +18,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.UUID;
 import java.util.concurrent.FutureTask;
 
@@ -35,92 +36,117 @@ import static com.wugui.datax.executor.service.logparse.AnalysisStatistics.analy
 @Component
 public class ExecutorJobHandler extends IJobHandler {
 
-    @Value("${datax.executor.jsonpath}")
+    @Value("${datax.executor.jsonpath:./data/applogs/executor/json}")
     private String jsonPath;
 
-    @Value("${datax.pypath}")
+    @Value("${datax.pypath:datax.py}")
     private String dataXPyPath;
 
+    @Value("${datax.executor.python-bin:}")
+    private String pythonBin;
 
     @Override
     public ReturnT<String> execute(TriggerParam trigger) {
 
         int exitValue = -1;
+        Thread futureThread = null;
         Thread errThread = null;
-        String tmpFilePath;
+        String prcsId = null;
+        Process process = null;
+        String tmpFilePath = generateTemJsonFile(trigger.getJobJson());
         LogStatistics logStatistics = null;
-        //Generate JSON temporary file
-        tmpFilePath = generateTemJsonFile(trigger.getJobJson());
 
         try {
-            String[] cmdarrayFinal = buildDataXExecutorCmd(trigger, tmpFilePath,dataXPyPath);
-            final Process process = Runtime.getRuntime().exec(cmdarrayFinal);
-            String prcsId = ProcessUtil.getProcessId(process);
+            String[] cmdarrayFinal = buildDataXExecutorCmd(trigger, tmpFilePath, dataXPyPath, pythonBin);
+            process = new ProcessBuilder(cmdarrayFinal).start();
+            prcsId = ProcessUtil.getProcessId(process);
             JobLogger.log("------------------DataX process id: " + prcsId);
             jobTmpFiles.put(prcsId, tmpFilePath);
-            //update datax process id
+            // update datax process id
             HandleProcessCallbackParam prcs = new HandleProcessCallbackParam(trigger.getLogId(), trigger.getLogDateTime(), prcsId);
             ProcessCallbackThread.pushCallBack(prcs);
-            // log-thread
-            Thread futureThread = null;
-            FutureTask<LogStatistics> futureTask = new FutureTask<>(() -> analysisStatisticsLog(new BufferedInputStream(process.getInputStream())));
-            futureThread = new Thread(futureTask);
-            futureThread.start();
 
+            // Start BOTH stdout and stderr reader threads concurrently to prevent OS pipe buffer deadlocks
+            final Process runningProcess = process;
+            FutureTask<LogStatistics> futureTask = new FutureTask<>(() -> analysisStatisticsLog(new BufferedInputStream(runningProcess.getInputStream())));
+            futureThread = new Thread(futureTask, "datax-stdout-" + prcsId);
             errThread = new Thread(() -> {
                 try {
-                    analysisStatisticsLog(new BufferedInputStream(process.getErrorStream()));
+                    analysisStatisticsLog(new BufferedInputStream(runningProcess.getErrorStream()));
                 } catch (IOException e) {
                     JobLogger.log(e);
                 }
-            });
+            }, "datax-stderr-" + prcsId);
+
+            futureThread.start();
+            errThread.start();
 
             logStatistics = futureTask.get();
-            errThread.start();
-            // process-wait
-            exitValue = process.waitFor();      // exit code: 0=success, 1=error
-            // log-thread join
+            exitValue = process.waitFor(); // exit code: 0=success, 1=error
             errThread.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            ProcessUtil.destroyProcessTree(process);
+            JobLogger.log(e);
         } catch (Exception e) {
+            ProcessUtil.destroyProcessTree(process);
             JobLogger.log(e);
         } finally {
+            if (futureThread != null && futureThread.isAlive()) {
+                futureThread.interrupt();
+            }
             if (errThread != null && errThread.isAlive()) {
                 errThread.interrupt();
             }
-            //  删除临时文件
-            try {
-                Files.deleteIfExists(Path.of(tmpFilePath));
-            } catch (IOException e) {
-                JobLogger.log("JSON 临时文件删除异常：" + e.getMessage());
+            if (prcsId != null) {
+                jobTmpFiles.remove(prcsId);
+            }
+            // 删除临时文件
+            if (tmpFilePath != null) {
+                try {
+                    Files.deleteIfExists(Path.of(tmpFilePath));
+                } catch (IOException e) {
+                    JobLogger.log("JSON 临时文件删除异常：" + e.getMessage());
+                }
             }
         }
         if (exitValue == 0) {
-            return new ReturnT<>(200, logStatistics.toString());
+            return new ReturnT<>(200, logStatistics != null ? logStatistics.toString() : "");
         } else {
             return new ReturnT<>(IJobHandler.FAIL.getCode(), "command exit value(" + exitValue + ") is failed");
         }
     }
 
-
-
-    private String generateTemJsonFile(String jobJson) {
-        String tmpFilePath;
+    /**
+     * Write job JSON to a local temporary file without mutating shared bean state and with owner-only POSIX permissions.
+     */
+    String generateTemJsonFile(String jobJson) {
+        String effectiveJsonPath = this.jsonPath;
         String dataXHomePath = SystemUtils.getDataXHomePath();
         if (StringUtils.isNotEmpty(dataXHomePath)) {
-            jsonPath = dataXHomePath + DEFAULT_JSON;
+            effectiveJsonPath = dataXHomePath + DEFAULT_JSON;
         }
-        File dir = new File(jsonPath);
-        if (!dir.exists()) {
-            dir.mkdirs();
+        if (StringUtils.isBlank(effectiveJsonPath)) {
+            effectiveJsonPath = "./data/applogs/executor/json";
         }
-        tmpFilePath = jsonPath + "jobTmp-" + UUID.randomUUID().toString().replace("-", "") + ".conf";
-        // 根据json写入到临时本地文件
-        try (PrintWriter writer = new PrintWriter(tmpFilePath, StandardCharsets.UTF_8)) {
-            writer.println(jobJson);
+        Path dir = Path.of(effectiveJsonPath);
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            JobLogger.log("JSON 临时目录创建异常：" + e.getMessage());
+        }
+        Path tmpFile = dir.resolve("jobTmp-" + UUID.randomUUID().toString().replace("-", "") + ".conf");
+        try {
+            Files.writeString(tmpFile, jobJson != null ? jobJson : "", StandardCharsets.UTF_8);
+            try {
+                Files.setPosixFilePermissions(tmpFile, PosixFilePermissions.fromString("rw-------"));
+            } catch (UnsupportedOperationException ignored) {
+                // Non-POSIX filesystem (e.g. Windows)
+            }
         } catch (IOException e) {
             JobLogger.log("JSON 临时文件写入异常：" + e.getMessage());
         }
-        return tmpFilePath;
+        return tmpFile.toString();
     }
 
 }

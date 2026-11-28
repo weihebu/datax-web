@@ -181,6 +181,7 @@ public class DatasourcePoolManager implements InitializingBean, DisposableBean {
     }
 
     public PooledJdbcDatasource getOrCreateJdbcPool(JobDatasource ds) throws SQLException {
+        com.wugui.datax.admin.util.SecurityValidator.validateJdbcUrl(ds.getJdbcUrl());
         String key = buildPoolKey(ds);
         String userName = decryptIfPossible(ds.getJdbcUsername());
         String password = decryptIfPossible(ds.getJdbcPassword());
@@ -212,6 +213,7 @@ public class DatasourcePoolManager implements InitializingBean, DisposableBean {
      * One-shot connection test that never leaks or pollutes cached connection pools.
      */
     public boolean testJdbcConnection(JobDatasource ds) {
+        com.wugui.datax.admin.util.SecurityValidator.validateJdbcUrl(ds.getJdbcUrl());
         String userName = decryptIfPossible(ds.getJdbcUsername());
         String password = decryptIfPossible(ds.getJdbcPassword());
         String driverClass = JdbcUtils.normalizeDriverClassName(ds.getJdbcDriverClass());

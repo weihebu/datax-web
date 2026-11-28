@@ -25,12 +25,17 @@ datax:
       logpath: ${data.path:./data}/applogs/executor/jobhandler
       ### job log retention days
       logretentiondays: 30
-    ### job, access token
-    accessToken:
+    ### job, access token（生产环境强烈建议与 datax-admin 配置一致的强随机密钥）
+    accessToken: ${DATAX_ACCESS_TOKEN:}
 
   executor:
     #jsonpath: D:\\temp\\executor\\json\\
     jsonpath: ${json.path:./data/applogs/executor/json}
+    ### 是否允许执行 GLUE_GROOVY / Shell / Python 等动态脚本任务（默认关闭，仅放行标准 DataX BEAN 任务）
+    glue:
+      enabled: ${GLUE_ENABLED:false}
+    ### Python 可执行程序路径或命令名（留空自动探测 python3 / python）
+    python-bin: ${PYTHON_BIN:}
 
   #pypath: F:\tools\datax\bin\datax.py
   pypath: ${python.path:datax.py}
