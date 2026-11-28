@@ -59,6 +59,14 @@ public interface JobLogMapper {
 
     List<Long> findFailJobLogIds(@Param("pagesize") int pagesize);
 
+    List<Long> findFailAlarmRetryLogIds(@Param("minTriggerTime") Date minTriggerTime,
+                                        @Param("pagesize") int pagesize);
+
+    List<Long> findLostJobIds(@Param("losedTime") Date losedTime,
+                              @Param("pagesize") int pagesize);
+
+    int updateLostHandleInfo(JobLog jobLog);
+
     int updateAlarmStatus(@Param("logId") long logId,
                           @Param("oldAlarmStatus") int oldAlarmStatus,
                           @Param("newAlarmStatus") int newAlarmStatus);

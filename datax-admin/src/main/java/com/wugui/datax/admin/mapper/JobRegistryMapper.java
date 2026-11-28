@@ -17,6 +17,9 @@ public interface JobRegistryMapper extends BaseMapper<JobRegistry> {
     public List<Integer> findDead(@Param("timeout") int timeout,
                                   @Param("nowTime") Date nowTime);
 
+    public List<JobRegistry> findDeadRegistries(@Param("timeout") int timeout,
+                                                @Param("nowTime") Date nowTime);
+
     public int removeDead(@Param("ids") List<Integer> ids);
 
     public List<JobRegistry> findAll(@Param("timeout") int timeout,

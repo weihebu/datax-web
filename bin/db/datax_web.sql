@@ -184,6 +184,7 @@ CREATE TABLE job_log (
 
 CREATE INDEX i_trigger_time ON job_log (trigger_time);
 CREATE INDEX i_handle_code ON job_log (handle_code);
+CREATE INDEX i_alarm_status ON job_log (alarm_status) WHERE alarm_status IN (0, 3);
 
 COMMENT ON COLUMN job_log.job_group IS '执行器主键ID';
 COMMENT ON COLUMN job_log.job_id IS '任务，主键ID';
@@ -198,7 +199,7 @@ COMMENT ON COLUMN job_log.trigger_msg IS '调度-日志';
 COMMENT ON COLUMN job_log.handle_time IS '执行-时间';
 COMMENT ON COLUMN job_log.handle_code IS '执行-状态';
 COMMENT ON COLUMN job_log.handle_msg IS '执行-日志';
-COMMENT ON COLUMN job_log.alarm_status IS '告警状态：0-默认、1-无需告警、2-告警成功、3-告警失败';
+COMMENT ON COLUMN job_log.alarm_status IS '告警状态：0-默认、-1=锁定状态、1-无需告警、2-告警成功、3-告警失败';
 COMMENT ON COLUMN job_log.process_id IS 'datax进程Id';
 COMMENT ON COLUMN job_log.max_id IS '增量表max id';
 

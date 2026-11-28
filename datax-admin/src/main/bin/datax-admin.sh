@@ -42,15 +42,31 @@ EOF
 
 load_env(){
     LOG INFO "load environment variables"
-    while read line
+    while IFS= read -r line || [[ -n "${line}" ]]
     do
-        if [[ ! -z $(echo "${line}" | grep "=") ]]; then
-                key=${line%%=*}
-                value=${line#*=}
-                key1=$(echo ${key} | tr '.' '_')
-                if [ -z $(echo "${key1}" | grep -P '\s*#+.*') ]; then
-                        eval "${key1}=${value}"
-                fi
+        line="${line%$'\r'}"
+        # skip blank lines and comment lines
+        if [[ "${line}" =~ ^[[:space:]]*$ ]] || [[ "${line}" =~ ^[[:space:]]*# ]]; then
+            continue
+        fi
+        if [[ "${line}" == *"="* ]]; then
+            local key="${line%%=*}"
+            local value="${line#*=}"
+            key=$(printf '%s' "${key}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '.' '_')
+            value=$(printf '%s' "${value}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            # strip matching surrounding single or double quotes
+            if [[ "${value}" == \"*\" && "${value}" == *\" && ${#value} -ge 2 ]]; then
+                value="${value:1:${#value}-2}"
+            elif [[ "${value}" == \'*\' && "${value}" == *\' && ${#value} -ge 2 ]]; then
+                value="${value:1:${#value}-2}"
+            fi
+            # expand ${BIN} safely without eval so ?, &, $, ! in webhooks/passwords are preserved
+            value="${value//\$\{BIN\}/${BIN}}"
+            value="${value//\$BIN/${BIN}}"
+            if [[ "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+                printf -v "${key}" '%s' "${value}"
+                export "${key}"
+            fi
         fi
     done < "${BIN}/${ENV_FILE}"
 }
@@ -78,14 +94,6 @@ if [[ ! ${DATA_PATH} ]]; then
    DATA_PATH=${BIN}/../data
 fi
 
-if [[ ! ${MAIL_USERNAME} ]]; then
-    MAIL_USERNAME="datax"
-fi
-
-if [[ ! ${MAIL_PASSWORD} ]]; then
-    MAIL_PASSWORD="123456"
-fi
-
 if [[ ! ${SERVER_PORT} ]]; then
    SERVER_PORT=9004
 fi
@@ -111,7 +119,7 @@ if [ ${REMOTE_DEBUG_SWITCH} == true ]; then
 fi
 JAVA_OPTS=${JAVA_OPTS}" -XX:HeapDumpPath="${SERVICE_LOG_PATH}" -Dlog.path="${SERVICE_LOG_PATH}" -Dlogging.console.threshold="${CONSOLE_LOG_THRESHOLD:-OFF}
 JAVA_OPTS=${JAVA_OPTS}" -Duser.dir="${USER_DIR}
-JAVA_OPTS=${JAVA_OPTS}" -Dserver.port="${SERVER_PORT}" -Ddata.path="${DATA_PATH}"  -Dmail.username="${MAIL_USERNAME}" -Dmail.password="${MAIL_PASSWORD}
+JAVA_OPTS=${JAVA_OPTS}" -Dserver.port="${SERVER_PORT}" -Ddata.path="${DATA_PATH}
 if [ "x"${PID_FILE_PATH} != "x" ]; then
   JAVA_OPTS=${JAVA_OPTS}" -Dpid.file="${PID_FILE_PATH}
 fi

@@ -25,55 +25,11 @@ public class JobRegistryMonitorHelper {
 	private Thread registryThread;
 	private volatile boolean toStop = false;
 	public void start(){
+		toStop = false;
 		registryThread = new Thread(() -> {
 			while (!toStop) {
 				try {
-					// auto registry group
-					List<JobGroup> groupList = JobAdminConfig.getAdminConfig().getJobGroupMapper().findByAddressType(0);
-					if (groupList!=null && !groupList.isEmpty()) {
-
-						// remove dead address (admin/executor)
-						List<Integer> ids = JobAdminConfig.getAdminConfig().getJobRegistryMapper().findDead(RegistryConfig.DEAD_TIMEOUT, new Date());
-						if (ids!=null && ids.size()>0) {
-							JobAdminConfig.getAdminConfig().getJobRegistryMapper().removeDead(ids);
-						}
-
-						// fresh online address (admin/executor)
-						HashMap<String, List<String>> appAddressMap = new HashMap<>();
-						List<JobRegistry> list = JobAdminConfig.getAdminConfig().getJobRegistryMapper().findAll(RegistryConfig.DEAD_TIMEOUT, new Date());
-						if (list != null) {
-							for (JobRegistry item: list) {
-								if (RegistryConfig.RegistType.EXECUTOR.name().equals(item.getRegistryGroup())) {
-									String appName = item.getRegistryKey();
-									List<String> registryList = appAddressMap.get(appName);
-									if (registryList == null) {
-										registryList = new ArrayList<>();
-									}
-
-									if (!registryList.contains(item.getRegistryValue())) {
-										registryList.add(item.getRegistryValue());
-									}
-									appAddressMap.put(appName, registryList);
-								}
-							}
-						}
-
-						// fresh group address
-						for (JobGroup group: groupList) {
-							List<String> registryList = appAddressMap.get(group.getAppName());
-							String addressListStr = null;
-							if (registryList!=null && !registryList.isEmpty()) {
-								Collections.sort(registryList);
-								addressListStr = "";
-								for (String item:registryList) {
-									addressListStr += item + ",";
-								}
-								addressListStr = addressListStr.substring(0, addressListStr.length()-1);
-							}
-							group.setAddressList(addressListStr);
-							JobAdminConfig.getAdminConfig().getJobGroupMapper().update(group);
-						}
-					}
+					refreshRegistryOnce();
 				} catch (Exception e) {
 					if (!toStop) {
 						logger.error(">>>>>>>>>>> datax-web, job registry monitor thread error", e);
@@ -94,8 +50,78 @@ public class JobRegistryMonitorHelper {
 		registryThread.start();
 	}
 
+	/**
+	 * Execute one registry refresh and dead-executor offline alarm cycle.
+	 */
+	public void refreshRegistryOnce() {
+		JobAdminConfig adminConfig = JobAdminConfig.getAdminConfig();
+		if (adminConfig == null) {
+			return;
+		}
+		// auto registry group
+		List<JobGroup> groupList = adminConfig.getJobGroupMapper().findByAddressType(0);
+		if (groupList == null || groupList.isEmpty()) {
+			return;
+		}
+
+		// remove dead address (admin/executor) atomically so multi-admin clusters do not duplicate offline alarms
+		Date now = new Date();
+		List<JobRegistry> deadList = adminConfig.getJobRegistryMapper().findDeadRegistries(RegistryConfig.DEAD_TIMEOUT, now);
+		List<JobRegistry> removedDeadExecutors = new ArrayList<>();
+		if (deadList != null && !deadList.isEmpty()) {
+			for (JobRegistry dead : deadList) {
+				if (dead.getId() == null) {
+					continue;
+				}
+				int removed = adminConfig.getJobRegistryMapper().removeDead(Collections.singletonList(dead.getId()));
+				if (removed > 0 && RegistryConfig.RegistType.EXECUTOR.name().equals(dead.getRegistryGroup())) {
+					removedDeadExecutors.add(dead);
+				}
+			}
+		}
+
+		// fresh online address (admin/executor)
+		HashMap<String, List<String>> appAddressMap = new HashMap<>();
+		List<JobRegistry> list = adminConfig.getJobRegistryMapper().findAll(RegistryConfig.DEAD_TIMEOUT, now);
+		if (list != null) {
+			for (JobRegistry item : list) {
+				if (RegistryConfig.RegistType.EXECUTOR.name().equals(item.getRegistryGroup())) {
+					String appName = item.getRegistryKey();
+					List<String> registryList = appAddressMap.computeIfAbsent(appName, k -> new ArrayList<>());
+					if (!registryList.contains(item.getRegistryValue())) {
+						registryList.add(item.getRegistryValue());
+					}
+				}
+			}
+		}
+
+		// fresh group address
+		Map<String, JobGroup> appGroupMap = new HashMap<>();
+		for (JobGroup group : groupList) {
+			appGroupMap.put(group.getAppName(), group);
+			List<String> registryList = appAddressMap.get(group.getAppName());
+			String addressListStr = null;
+			if (registryList != null && !registryList.isEmpty()) {
+				Collections.sort(registryList);
+				addressListStr = String.join(",", registryList);
+			}
+			group.setAddressList(addressListStr);
+			adminConfig.getJobGroupMapper().update(group);
+		}
+
+		// notify executor offline alarms after group addresses are updated
+		for (JobRegistry deadExecutor : removedDeadExecutors) {
+			JobGroup group = appGroupMap.get(deadExecutor.getRegistryKey());
+			List<String> remaining = appAddressMap.getOrDefault(deadExecutor.getRegistryKey(), Collections.emptyList());
+			adminConfig.getJobAlarmer().alarmExecutorOffline(group, deadExecutor, remaining);
+		}
+	}
+
 	public void toStop(){
 		toStop = true;
+		if (registryThread == null) {
+			return;
+		}
 		// interrupt and wait
 		registryThread.interrupt();
 		try {

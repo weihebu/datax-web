@@ -240,6 +240,37 @@
 		LIMIT #{pagesize}
 	</select>
 
+	<select id="findFailAlarmRetryLogIds" resultType="long" >
+		SELECT id FROM job_log
+		WHERE alarm_status = 3
+		  AND trigger_time <![CDATA[ >= ]]> #{minTriggerTime}
+		ORDER BY id ASC
+		LIMIT #{pagesize}
+	</select>
+
+	<select id="findLostJobIds" resultType="long" >
+		SELECT l.id
+		FROM job_log l
+		LEFT JOIN job_registry r
+		  ON l.executor_address = r.registry_value
+		 AND r.registry_group = 'EXECUTOR'
+		WHERE l.trigger_code = 200
+		  AND l.handle_code = 0
+		  AND l.trigger_time <![CDATA[ <= ]]> #{losedTime}
+		  AND r.id IS NULL
+		ORDER BY l.id ASC
+		LIMIT #{pagesize}
+	</select>
+
+	<update id="updateLostHandleInfo">
+		UPDATE job_log
+		SET
+			handle_time = #{handleTime},
+			handle_code = #{handleCode},
+			handle_msg = #{handleMsg}
+		WHERE id = #{id} AND handle_code = 0
+	</update>
+
 	<update id="updateAlarmStatus" >
 		UPDATE job_log
 		SET

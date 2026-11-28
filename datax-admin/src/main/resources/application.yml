@@ -30,21 +30,25 @@ spring:
 
   # datax-web email
   mail:
-    host: smtp.qq.com
-    port: 25
+    host: ${MAIL_HOST:${mail.host:smtp.qq.com}}
+    port: ${MAIL_PORT:${mail.port:465}}
     #username: xxx@qq.com
     #password: xxx
-    username: ${mail.username:}
-    password: ${mail.password:}
+    username: ${MAIL_USERNAME:${mail.username:}}
+    password: ${MAIL_PASSWORD:${mail.password:}}
+    default-encoding: UTF-8
+    ssl:
+      enabled: ${MAIL_SSL_ENABLED:${mail.ssl.enabled:true}}
     properties:
       mail:
         smtp:
-          auth: true
+          auth: ${MAIL_SMTP_AUTH:${mail.smtp.auth:true}}
           starttls:
-            enable: true
-            required: true
-        socketFactory:
-          class: javax.net.ssl.SSLSocketFactory
+            enable: ${MAIL_STARTTLS_ENABLE:${mail.starttls.enable:false}}
+            required: ${MAIL_STARTTLS_REQUIRED:${mail.starttls.required:false}}
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
 
 management:
   health:
@@ -101,6 +105,39 @@ datax:
         max: 100
       ### log retention days
     logretentiondays: 30
+    ### 运行中且执行器离线的丢失任务判定阈值（分钟，<=0 关闭）
+    lost-threshold-minutes: ${JOB_LOST_THRESHOLD_MINUTES:10}
+  alarm:
+    ### 告警总开关（false 时关闭所有任务失败告警与执行器下线告警，不影响任务自身失败重试）
+    enabled: ${ALARM_ENABLED:true}
+    ### 任务配置了失败重试时，是否仅在重试次数耗尽仍失败后才发告警
+    only-after-retry-exhausted: ${ALARM_ONLY_AFTER_RETRY_EXHAUSTED:true}
+    ### 同一任务/执行器重复告警静默期（秒，默认 300s=5分钟，<=0 关闭）
+    quiet-period-seconds: ${ALARM_QUIET_PERIOD_SECONDS:300}
+    ### 告警发送失败（alarm_status=3）最大自动重发次数（<=0 关闭）
+    fail-retry-max: ${ALARM_FAIL_RETRY_MAX:2}
+    ### 告警重发基础间隔（秒，按指数退避 30s -> 60s）
+    fail-retry-interval-seconds: ${ALARM_FAIL_RETRY_INTERVAL_SECONDS:30}
+    ### 自动注册执行器心跳超时下线时是否发送告警
+    executor-offline-enabled: ${ALARM_EXECUTOR_OFFLINE_ENABLED:true}
+    mail:
+      ### 邮件告警子开关（未配置发件账号时即使为 true 也会自动静默跳过）
+      enabled: ${ALARM_MAIL_ENABLED:true}
+      ### 发件人邮箱地址（留空则自动回退使用 spring.mail.username）
+      from: ${MAIL_FROM:${mail.from:}}
+      ### 全局默认告警收件邮箱（多个逗号分隔，用于执行器下线告警及任务缺省兜底）
+      default-to: ${ALARM_MAIL_DEFAULT_TO:${alarm.mail.default-to:}}
+    dingtalk:
+      ### 钉钉告警子开关（未配置 webhook 时即使为 true 也会自动静默跳过）
+      enabled: ${ALARM_DINGTALK_ENABLED:true}
+      ### 全局钉钉自定义机器人 Webhook 地址
+      webhook: ${DINGTALK_WEBHOOK:${alarm.dingtalk.webhook:}}
+      ### 钉钉机器人加签密钥（SEC 开头，未开启加签可留空）
+      secret: ${DINGTALK_SECRET:${alarm.dingtalk.secret:}}
+      ### 需要 @ 的手机号（多个逗号分隔）
+      at-mobiles: ${DINGTALK_AT_MOBILES:${alarm.dingtalk.at-mobiles:}}
+      ### 是否 @所有人
+      at-all: ${DINGTALK_AT_ALL:${alarm.dingtalk.at-all:false}}
 
 datasource:
   aes:

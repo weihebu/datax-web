@@ -34,6 +34,9 @@ public class JobScheduler {
         // admin monitor run
         JobFailMonitorHelper.getInstance().start();
 
+        // admin lost-job monitor run
+        JobCompleteHelper.getInstance().start();
+
         // admin trigger pool start
         JobTriggerPoolHelper.toStart();
 
@@ -57,6 +60,9 @@ public class JobScheduler {
 
         // admin trigger pool stop
         JobTriggerPoolHelper.toStop();
+
+        // admin lost-job monitor stop
+        JobCompleteHelper.getInstance().toStop();
 
         // admin monitor stop
         JobFailMonitorHelper.getInstance().toStop();

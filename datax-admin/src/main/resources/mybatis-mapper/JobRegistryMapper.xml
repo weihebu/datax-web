@@ -31,6 +31,13 @@
         WHERE t.update_time <![CDATA[ < ]]> CAST(#{nowTime} AS TIMESTAMP) - (CAST(#{timeout} AS INTEGER) * INTERVAL '1' SECOND)
     </select>
 
+    <select id="findDeadRegistries" parameterType="java.util.HashMap" resultMap="JobRegistry">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM job_registry AS t
+        WHERE t.update_time <![CDATA[ < ]]> CAST(#{nowTime} AS TIMESTAMP) - (CAST(#{timeout} AS INTEGER) * INTERVAL '1' SECOND)
+    </select>
+
     <delete id="removeDead" parameterType="java.lang.Integer">
         DELETE FROM job_registry
         WHERE id IN
