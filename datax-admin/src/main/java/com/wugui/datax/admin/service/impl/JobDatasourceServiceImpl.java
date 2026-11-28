@@ -1,13 +1,10 @@
 package com.wugui.datax.admin.service.impl;
 
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import com.wugui.datax.admin.mapper.JobDatasourceMapper;
 import com.wugui.datax.admin.entity.JobDatasource;
+import com.wugui.datax.admin.mapper.JobDatasourceMapper;
 import com.wugui.datax.admin.service.JobDatasourceService;
-import com.wugui.datax.admin.tool.query.BaseQueryTool;
-import com.wugui.datax.admin.tool.query.HBaseQueryTool;
-import com.wugui.datax.admin.tool.query.MongoDBQueryTool;
-import com.wugui.datax.admin.tool.query.QueryToolFactory;
+import com.wugui.datax.admin.tool.query.DatasourcePoolManager;
 import com.wugui.datax.admin.util.AESUtil;
 import com.wugui.datax.admin.util.JdbcConstants;
 import org.springframework.stereotype.Service;
@@ -27,31 +24,37 @@ public class JobDatasourceServiceImpl extends ServiceImpl<JobDatasourceMapper, J
     @Resource
     private JobDatasourceMapper datasourceMapper;
 
+    @Resource
+    private DatasourcePoolManager datasourcePoolManager;
+
     @Override
     @Transactional(readOnly = true)
     public Boolean dataSourceTest(JobDatasource jobDatasource) throws IOException {
         if (JdbcConstants.HBASE.equals(jobDatasource.getDatasource())) {
-            return new HBaseQueryTool(jobDatasource).dataSourceTest();
+            throw new UnsupportedOperationException("HBase native client has been removed in lightweight build; use RDBMS/ClickHouse/MongoDB datasources.");
         }
         String userName = AESUtil.decrypt(jobDatasource.getJdbcUsername());
         //  判断账密是否为密文
-        if (userName == null) {
+        if (userName == null && jobDatasource.getJdbcUsername() != null) {
             jobDatasource.setJdbcUsername(AESUtil.encrypt(jobDatasource.getJdbcUsername()));
         }
         String pwd = AESUtil.decrypt(jobDatasource.getJdbcPassword());
-        if (pwd == null) {
+        if (pwd == null && jobDatasource.getJdbcPassword() != null) {
             jobDatasource.setJdbcPassword(AESUtil.encrypt(jobDatasource.getJdbcPassword()));
         }
         if (JdbcConstants.MONGODB.equals(jobDatasource.getDatasource())) {
-            return new MongoDBQueryTool(jobDatasource).dataSourceTest(jobDatasource.getDatabaseName());
+            return datasourcePoolManager.testMongoConnection(jobDatasource);
         }
-        BaseQueryTool queryTool = QueryToolFactory.getByDbType(jobDatasource);
-        return queryTool.dataSourceTest();
+        return datasourcePoolManager.testJdbcConnection(jobDatasource);
     }
 
     @Override
     public int update(JobDatasource datasource) {
-        return datasourceMapper.update(datasource);
+        int rows = datasourceMapper.update(datasource);
+        if (datasource != null) {
+            datasourcePoolManager.evictDatasource(datasource.getId());
+        }
+        return rows;
     }
 
     @Override

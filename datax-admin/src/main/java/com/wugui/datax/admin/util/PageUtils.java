@@ -1,10 +1,9 @@
 package com.wugui.datax.admin.util;
 
-import cn.hutool.core.lang.Filter;
-import cn.hutool.core.map.MapUtil;
-import cn.hutool.core.util.StrUtil;
 import com.google.common.collect.ImmutableList;
+import org.apache.commons.lang3.StringUtils;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,15 +29,16 @@ public class PageUtils {
      * @return
      */
     public static Map<String, Object> filterColumnQueryParams(Map<String, Object> map) {
-        return MapUtil.filter(map, (Filter<Map.Entry<String, Object>>) e -> {
-            if (StrUtil.isBlank(Objects.toString(e.getValue(), ""))) {
-                return false;
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (map == null) {
+            return result;
+        }
+        map.forEach((k, v) -> {
+            if (StringUtils.isNotBlank(Objects.toString(v, "")) && !PAGE_QUERY_KEY_LIST.contains(k)) {
+                result.put(k, v);
             }
-            if (PAGE_QUERY_KEY_LIST.contains(e.getKey())) {
-                return false;
-            }
-            return true;
         });
+        return result;
     }
 
     /**
@@ -47,14 +47,49 @@ public class PageUtils {
      * @return
      */
     public static Map<String, Object> filterPageParams(Map<String, Object> map) {
-        return MapUtil.filter(map, (Filter<Map.Entry<String, Object>>) e -> {
-            if (StrUtil.isBlank(Objects.toString(e.getValue(), ""))) {
-                return false;
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (map == null) {
+            return result;
+        }
+        map.forEach((k, v) -> {
+            if (StringUtils.isNotBlank(Objects.toString(v, "")) && PAGE_QUERY_KEY_LIST.contains(k)) {
+                result.put(k, v);
             }
-            if (PAGE_QUERY_KEY_LIST.contains(e.getKey())) {
-                return true;
-            }
-            return false;
         });
+        return result;
+    }
+
+    /**
+     * Convert camelCase identifier to snake_case (replaces hutool StrUtil.toUnderlineCase).
+     */
+    public static String toUnderlineCase(String input) {
+        if (StringUtils.isEmpty(input)) {
+            return input;
+        }
+        StringBuilder sb = new StringBuilder(input.length() + 4);
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (Character.isUpperCase(c)) {
+                if (i > 0 && input.charAt(i - 1) != '_' && !Character.isUpperCase(input.charAt(i - 1))) {
+                    sb.append('_');
+                }
+                sb.append(Character.toLowerCase(c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    public static boolean isLong(String str) {
+        if (StringUtils.isBlank(str)) {
+            return false;
+        }
+        try {
+            Long.parseLong(str.trim());
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 }

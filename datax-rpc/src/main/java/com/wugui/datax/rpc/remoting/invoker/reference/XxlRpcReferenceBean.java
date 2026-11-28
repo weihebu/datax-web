@@ -13,7 +13,7 @@ import com.wugui.datax.rpc.remoting.net.params.XxlRpcRequest;
 import com.wugui.datax.rpc.remoting.net.params.XxlRpcResponse;
 import com.wugui.datax.rpc.remoting.provider.XxlRpcProviderFactory;
 import com.wugui.datax.rpc.serialize.Serializer;
-import com.wugui.datax.rpc.serialize.impl.HessianSerializer;
+import com.wugui.datax.rpc.serialize.impl.JacksonSerializer;
 import com.wugui.datax.rpc.util.ClassUtil;
 import com.wugui.datax.rpc.util.XxlRpcException;
 import org.slf4j.Logger;
@@ -39,7 +39,7 @@ public class XxlRpcReferenceBean {
     // ---------------------- config ----------------------
 
     private Class<? extends Client> client = NettyClient.class;
-    private Class<? extends Serializer> serializer = HessianSerializer.class;
+    private Class<? extends Serializer> serializer = JacksonSerializer.class;
     private CallType callType = CallType.SYNC;
     private LoadBalance loadBalance = LoadBalance.ROUND;
 
@@ -253,7 +253,7 @@ public class XxlRpcReferenceBean {
                             if (xxlRpcResponse.getErrorMsg() != null) {
                                 throw new XxlRpcException(xxlRpcResponse.getErrorMsg());
                             }
-                            return xxlRpcResponse.getResult();
+                            return JacksonSerializer.convertValue(xxlRpcResponse.getResult(), method.getGenericReturnType());
                         } catch (Exception e) {
                             logger.info(">>>>>>>>>>> xxl-rpc, invoke error, address:{}, XxlRpcRequest{}", finalAddress, xxlRpcRequest);
 

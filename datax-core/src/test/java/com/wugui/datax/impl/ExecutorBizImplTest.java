@@ -11,7 +11,7 @@ import com.wugui.datax.rpc.remoting.invoker.call.CallType;
 import com.wugui.datax.rpc.remoting.invoker.reference.XxlRpcReferenceBean;
 import com.wugui.datax.rpc.remoting.invoker.route.LoadBalance;
 import com.wugui.datax.rpc.remoting.net.impl.netty_http.client.NettyHttpClient;
-import com.wugui.datax.rpc.serialize.impl.HessianSerializer;
+import com.wugui.datax.rpc.serialize.impl.JacksonSerializer;
 import com.wugui.datax.rpc.util.NetUtil;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -50,7 +50,7 @@ public class ExecutorBizImplTest {
         // init executor biz proxy
         XxlRpcReferenceBean referenceBean = new XxlRpcReferenceBean();
         referenceBean.setClient(NettyHttpClient.class);
-        referenceBean.setSerializer(HessianSerializer.class);
+        referenceBean.setSerializer(JacksonSerializer.class);
         referenceBean.setCallType(CallType.SYNC);
         referenceBean.setLoadBalance(LoadBalance.ROUND);
         referenceBean.setIface(ExecutorBiz.class);
@@ -87,6 +87,8 @@ public class ExecutorBizImplTest {
 
         final ReturnT<LogResult> logRet = executorBiz.log(0L, 0, 0);
         Assertions.assertNotNull(logRet);
+        Assertions.assertNotNull(logRet.getContent());
+        Assertions.assertInstanceOf(LogResult.class, logRet.getContent());
 
         final TriggerParam triggerParam = new TriggerParam();
         triggerParam.setJobId(1);

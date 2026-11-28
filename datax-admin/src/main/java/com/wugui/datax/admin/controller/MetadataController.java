@@ -2,6 +2,7 @@ package com.wugui.datax.admin.controller;
 
 import com.wugui.datax.admin.core.api.R;
 import com.wugui.datax.admin.service.DatasourceQueryService;
+import com.wugui.datax.admin.tool.query.DatasourcePoolManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,9 @@ public class MetadataController extends BaseController {
 
     @Autowired
     private DatasourceQueryService datasourceQueryService;
+
+    @Autowired
+    private DatasourcePoolManager datasourcePoolManager;
 
     /**
      * 根据数据源id获取mongo库名
@@ -99,5 +103,19 @@ public class MetadataController extends BaseController {
     @Operation(summary = "根据数据源id和sql语句获取所有字段")
     public R<List<String>> getColumnsByQuerySql(Long datasourceId, String querySql) throws SQLException {
         return success(datasourceQueryService.getColumnsByQuerySql(datasourceId, querySql));
+    }
+
+    /**
+     * 手动刷新元数据缓存（传 datasourceId 清理单个数据源，不传清理全部）
+     */
+    @PostMapping("/refresh")
+    @Operation(summary = "手动刷新库表元数据缓存")
+    public R<Boolean> refreshCache(@RequestParam(required = false) Long datasourceId) {
+        if (datasourceId != null) {
+            datasourcePoolManager.evictMetadataByDatasource(datasourceId);
+        } else {
+            datasourcePoolManager.evictAllMetadata();
+        }
+        return success(true);
     }
 }

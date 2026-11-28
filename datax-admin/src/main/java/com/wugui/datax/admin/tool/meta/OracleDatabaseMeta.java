@@ -50,18 +50,21 @@ public class OracleDatabaseMeta extends BaseDatabaseMeta implements DatabaseInte
 
     @Override
     public String getSQLQueryTables(String... tableSchema) {
-        return "select table_name from dba_tables where owner='" + tableSchema[0] + "'";
+        String safeOwner = tableSchema != null && tableSchema.length > 0 && tableSchema[0] != null
+                ? tableSchema[0].replace("'", "''")
+                : "";
+        return "select table_name from all_tables where owner='" + safeOwner + "' order by table_name";
     }
 
     @Override
     public String getSQLQueryTableSchema(String... args) {
-        return "select username from sys.dba_users";
+        return "select username from all_users order by username";
     }
 
 
     @Override
     public String getSQLQueryTables() {
-        return "select table_name from user_tab_comments";
+        return "select table_name from user_tables order by table_name";
     }
 
     @Override

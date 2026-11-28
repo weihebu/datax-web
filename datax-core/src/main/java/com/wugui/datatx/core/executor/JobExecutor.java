@@ -11,7 +11,7 @@ import com.wugui.datax.rpc.registry.ServiceRegistry;
 import com.wugui.datax.rpc.remoting.net.impl.netty_http.server.NettyHttpServer;
 import com.wugui.datax.rpc.remoting.provider.XxlRpcProviderFactory;
 import com.wugui.datax.rpc.serialize.Serializer;
-import com.wugui.datax.rpc.serialize.impl.HessianSerializer;
+import com.wugui.datax.rpc.serialize.impl.JacksonSerializer;
 import com.wugui.datax.rpc.util.IpUtil;
 import com.wugui.datax.rpc.util.NetUtil;
 import org.slf4j.Logger;
@@ -127,7 +127,7 @@ public class JobExecutor {
 
     // ---------------------- admin-client (rpc invoker) ----------------------
     private static List<AdminBiz> adminBizList;
-    private static Serializer serializer = new HessianSerializer();
+    private static Serializer serializer = new JacksonSerializer();
 
     private void initAdminBizList(String adminAddresses, String accessToken) throws Exception {
         if (adminAddresses != null && adminAddresses.trim().length() > 0) {
@@ -168,7 +168,7 @@ public class JobExecutor {
         xxlRpcProviderFactory = new XxlRpcProviderFactory();
 
         xxlRpcProviderFactory.setServer(NettyHttpServer.class);
-        xxlRpcProviderFactory.setSerializer(HessianSerializer.class);
+        xxlRpcProviderFactory.setSerializer(JacksonSerializer.class);
         xxlRpcProviderFactory.setCorePoolSize(20);
         xxlRpcProviderFactory.setMaxPoolSize(200);
         xxlRpcProviderFactory.setIp(ip);

@@ -1,10 +1,11 @@
 package com.wugui.datax.admin.tool.datax.writer;
 
-import com.alibaba.fastjson.JSON;
 import com.google.common.collect.Maps;
+import com.wugui.datax.admin.core.util.JacksonUtil;
 import com.wugui.datax.admin.tool.pojo.DataxHbasePojo;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.List;
 import java.util.Map;
 
 public class HBaseWriter extends BaseWriterPlugin implements DataxWriterInterface {
@@ -29,7 +30,9 @@ public class HBaseWriter extends BaseWriterPlugin implements DataxWriterInterfac
         parameterObj.put("table", plugin.getWriterTable());
         parameterObj.put("mode", plugin.getWriterMode());
         parameterObj.put("column", plugin.getColumns());
-        parameterObj.put("rowkeyColumn", JSON.parseArray(plugin.getWriterRowkeyColumn()));
+        parameterObj.put("rowkeyColumn", StringUtils.isNotBlank(plugin.getWriterRowkeyColumn())
+                ? JacksonUtil.readValue(plugin.getWriterRowkeyColumn(), List.class)
+                : null);
         if (StringUtils.isNotBlank(plugin.getWriterVersionColumn().getValue())) {
             parameterObj.put("versionColumn", plugin.getWriterVersionColumn());
         }

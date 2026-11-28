@@ -138,6 +138,14 @@ datax:
       at-mobiles: ${DINGTALK_AT_MOBILES:${alarm.dingtalk.at-mobiles:}}
       ### 是否 @所有人
       at-all: ${DINGTALK_AT_ALL:${alarm.dingtalk.at-all:false}}
+  metadata:
+    ### 元数据（Schema/表名/字段）查询超时时间（秒）
+    query-timeout-seconds: ${METADATA_QUERY_TIMEOUT_SECONDS:15}
+    cache:
+      ### 是否开启库表/字段短时本地缓存（Caffeine）
+      enabled: ${METADATA_CACHE_ENABLED:true}
+      ### 元数据缓存有效期（秒，默认 300s=5分钟，修改/删除数据源自动失效）
+      ttl-seconds: ${METADATA_CACHE_TTL_SECONDS:300}
 
 datasource:
   aes:

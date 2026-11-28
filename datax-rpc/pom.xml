@@ -13,17 +13,20 @@
     <packaging>jar</packaging>
 
     <dependencies>
-        <!-- netty -->
+        <!-- netty (minimal modules needed by TCP & HTTP RPC transports) -->
         <dependency>
             <groupId>io.netty</groupId>
-            <artifactId>netty-all</artifactId>
+            <artifactId>netty-codec-http</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-handler</artifactId>
         </dependency>
 
-        <!-- hessian -->
+        <!-- Jackson 3 serializer (replaces legacy Hessian) -->
         <dependency>
-            <groupId>com.caucho</groupId>
-            <artifactId>hessian</artifactId>
-            <version>${hessian.version}</version>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
         </dependency>
 
         <!-- slf4j -->

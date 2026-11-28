@@ -1,16 +1,17 @@
 package com.wugui.datatx.core.util;
 
 import com.wugui.datatx.core.biz.model.ReturnT;
-import com.wugui.datax.rpc.util.json.BasicJson;
+import com.wugui.datax.rpc.serialize.impl.JacksonSerializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JavaType;
 
 import java.io.BufferedReader;
-import java.io.DataOutputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
-import java.util.Map;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 
 /**
  * @author xuxueli 2018-11-25 00:55:31
@@ -32,8 +33,7 @@ public class JobRemotingUtil {
         BufferedReader bufferedReader = null;
         try {
             // connection
-            URL realUrl = new URL(url);
-            connection = (HttpURLConnection) realUrl.openConnection();
+            connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
 
             // connection setting
             connection.setRequestMethod("POST");
@@ -46,36 +46,28 @@ public class JobRemotingUtil {
             connection.setRequestProperty("Content-Type", "application/json;charset=UTF-8");
             connection.setRequestProperty("Accept-Charset", "application/json;charset=UTF-8");
 
-            if(accessToken!=null && accessToken.trim().length()>0){
+            if (accessToken != null && accessToken.trim().length() > 0) {
                 connection.setRequestProperty(XXL_RPC_ACCESS_TOKEN, accessToken);
             }
 
-            // do connection
+            // write requestBody as UTF-8 bytes
+            byte[] requestBodyBytes = JacksonSerializer.getMapper().writeValueAsBytes(requestObj);
+            connection.setRequestProperty("Content-Length", String.valueOf(requestBodyBytes.length));
             connection.connect();
 
-            // write requestBody
-            String requestBody = BasicJson.toJson(requestObj);
-
-            DataOutputStream dataOutputStream = new DataOutputStream(connection.getOutputStream());
-            dataOutputStream.writeBytes(requestBody);
-            dataOutputStream.flush();
-            dataOutputStream.close();
-
-            /*byte[] requestBodyBytes = requestBody.getBytes("UTF-8");
-            connection.setRequestProperty("Content-Length", String.valueOf(requestBodyBytes.length));
-            OutputStream outwritestream = connection.getOutputStream();
-            outwritestream.write(requestBodyBytes);
-            outwritestream.flush();
-            outwritestream.close();*/
+            try (OutputStream out = connection.getOutputStream()) {
+                out.write(requestBodyBytes);
+                out.flush();
+            }
 
             // valid StatusCode
             int statusCode = connection.getResponseCode();
             if (statusCode != 200) {
-                return new ReturnT<String>(ReturnT.FAIL_CODE, "xxl-rpc remoting fail, StatusCode("+ statusCode +") invalid. for url : " + url);
+                return new ReturnT<String>(ReturnT.FAIL_CODE, "xxl-rpc remoting fail, StatusCode(" + statusCode + ") invalid. for url : " + url);
             }
 
             // result
-            bufferedReader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+            bufferedReader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8));
             StringBuilder result = new StringBuilder();
             String line;
             while ((line = bufferedReader.readLine()) != null) {
@@ -85,21 +77,16 @@ public class JobRemotingUtil {
 
             // parse returnT
             try {
-                Map<String, Object> resultMap = BasicJson.parseMap(resultJson);
-
-                ReturnT<String> returnT = new ReturnT<String>();
-                if (resultMap==null) {
-                    returnT.setCode(ReturnT.FAIL_CODE);
-                    returnT.setMsg("AdminBizClient Remoting call fail.");
-                } else {
-                    returnT.setCode(Integer.valueOf(String.valueOf(resultMap.get("code"))));
-                    returnT.setMsg(String.valueOf(resultMap.get("msg")));
-                    returnT.setContent(String.valueOf(resultMap.get("content")));
+                JavaType returnType = JacksonSerializer.getMapper().getTypeFactory()
+                        .constructParametricType(ReturnT.class, String.class);
+                ReturnT<String> returnT = JacksonSerializer.getMapper().readValue(resultJson, returnType);
+                if (returnT == null) {
+                    return new ReturnT<String>(ReturnT.FAIL_CODE, "AdminBizClient Remoting call fail.");
                 }
                 return returnT;
             } catch (Exception e) {
-                logger.error("xxl-rpc remoting (url="+url+") response content invalid("+ resultJson +").", e);
-                return new ReturnT<String>(ReturnT.FAIL_CODE, "xxl-rpc remoting (url="+url+") response content invalid("+ resultJson +").");
+                logger.error("xxl-rpc remoting (url=" + url + ") response content invalid(" + resultJson + ").", e);
+                return new ReturnT<String>(ReturnT.FAIL_CODE, "xxl-rpc remoting (url=" + url + ") response content invalid(" + resultJson + ").");
             }
 
         } catch (Exception e) {

@@ -5,7 +5,7 @@ import com.wugui.datax.rpc.remoting.invoker.route.LoadBalance;
 import com.wugui.datax.rpc.remoting.net.Client;
 import com.wugui.datax.rpc.remoting.net.impl.netty.client.NettyClient;
 import com.wugui.datax.rpc.serialize.Serializer;
-import com.wugui.datax.rpc.serialize.impl.HessianSerializer;
+import com.wugui.datax.rpc.serialize.impl.JacksonSerializer;
 
 import java.lang.annotation.*;
 
@@ -21,7 +21,7 @@ public @interface XxlRpcReference {
 
     Class<? extends Client> client() default NettyClient.class;
 
-    Class<? extends Serializer> serializer() default HessianSerializer.class;
+    Class<? extends Serializer> serializer() default JacksonSerializer.class;
 
     CallType callType() default CallType.SYNC;
 

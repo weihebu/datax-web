@@ -1,14 +1,13 @@
 package com.wugui.datax.admin.controller;
 
-import cn.hutool.core.util.BooleanUtil;
-import cn.hutool.core.util.NumberUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wugui.datax.admin.util.PageUtils;
 import com.wugui.datax.admin.util.ServletUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.math.NumberUtils;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URLDecoder;
@@ -52,7 +51,7 @@ public class BaseForm {
                 Enumeration<String> params = request.getParameterNames();
                 while (params.hasMoreElements()) {
                     String name = params.nextElement();
-                    String value = StrUtil.trim(request.getParameter(name));
+                    String value = StringUtils.trimToEmpty(request.getParameter(name));
                     this.set(name, URLDecoder.decode(value, StandardCharsets.UTF_8));
                 }
                 this.parsePagingQueryParams();
@@ -69,7 +68,7 @@ public class BaseForm {
      */
     public Long getPageNo() {
         String pageNum = Objects.toString(this.get("current"), "");
-        if (!StrUtil.isEmpty(pageNum) && NumberUtil.isNumber(pageNum)) {
+        if (StringUtils.isNotEmpty(pageNum) && NumberUtils.isCreatable(pageNum)) {
             this.current = Long.parseLong(pageNum);
         }
         return this.current;
@@ -83,7 +82,7 @@ public class BaseForm {
     public Long getPageSize() {
         String pageSize = Objects.toString(this.get("size"), "");
 
-        if (StrUtil.isNotEmpty(pageSize) && NumberUtil.isNumber(pageSize) && !"null".equalsIgnoreCase(pageSize)) {
+        if (StringUtils.isNotEmpty(pageSize) && NumberUtils.isCreatable(pageSize) && !"null".equalsIgnoreCase(pageSize)) {
             this.size = Long.parseLong(pageSize);
         }
         return this.size;
@@ -158,8 +157,8 @@ public class BaseForm {
         //如果无current，默认返回1000条数据
         page.setCurrent(this.getPageNo());
         page.setSize(this.getPageSize());
-        if (ObjectUtil.isNotNull(this.get("ifCount"))) {
-            page.setSearchCount(BooleanUtil.toBoolean(this.getString("ifCount")));
+        if (this.get("ifCount") != null) {
+            page.setSearchCount(BooleanUtils.toBoolean(this.getString("ifCount")));
         } else {
             //默认给true
             page.setSearchCount(true);
@@ -176,7 +175,7 @@ public class BaseForm {
         String sortName = Objects.toString(this.get("sort"), "").trim();
         String sortOrder = Objects.toString(this.get("order"), "").trim().toLowerCase();
 
-        if (StrUtil.isEmpty(orderBy) && !StrUtil.isEmpty(sortName)) {
+        if (StringUtils.isEmpty(orderBy) && StringUtils.isNotEmpty(sortName)) {
             if (!sortOrder.equals("asc") && !sortOrder.equals("desc")) {
                 sortOrder = "asc";
             }
@@ -192,7 +191,7 @@ public class BaseForm {
      * @param value 参数值
      */
     public void set(String name, Object value) {
-        if (ObjectUtil.isNotNull(value)) {
+        if (value != null) {
             this.values.put(name, value);
         }
     }
@@ -231,10 +230,10 @@ public class BaseForm {
         pageParams.forEach((k, v) -> {
             switch (k) {
                 case "ascs":
-                    queryWrapper.orderByAsc(StrUtil.toUnderlineCase(Objects.toString(v, "")));
+                    queryWrapper.orderByAsc(PageUtils.toUnderlineCase(Objects.toString(v, "")));
                     break;
                 case "descs":
-                    queryWrapper.orderByDesc(StrUtil.toUnderlineCase(Objects.toString(v, "")));
+                    queryWrapper.orderByDesc(PageUtils.toUnderlineCase(Objects.toString(v, "")));
                     break;
             }
         });
@@ -244,19 +243,19 @@ public class BaseForm {
             switch (k) {
                 case "pluginName":
                 case "datasourceName":
-                    queryWrapper.like(StrUtil.toUnderlineCase(k), v);
+                    queryWrapper.like(PageUtils.toUnderlineCase(k), v);
                     break;
                 case "id":
                 case "status":
                     String numStr = Objects.toString(v, "");
-                    if (NumberUtil.isLong(numStr)) {
-                        queryWrapper.eq(StrUtil.toUnderlineCase(k), Long.parseLong(numStr));
+                    if (PageUtils.isLong(numStr)) {
+                        queryWrapper.eq(PageUtils.toUnderlineCase(k), Long.parseLong(numStr));
                     } else {
-                        queryWrapper.eq(StrUtil.toUnderlineCase(k), v);
+                        queryWrapper.eq(PageUtils.toUnderlineCase(k), v);
                     }
                     break;
                 default:
-                    queryWrapper.eq(StrUtil.toUnderlineCase(k), v);
+                    queryWrapper.eq(PageUtils.toUnderlineCase(k), v);
             }
         });
 

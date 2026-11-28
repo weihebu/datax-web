@@ -31,19 +31,11 @@
         <spring-boot.version>4.2.0</spring-boot.version>
         <mybatisplus.version>3.5.18</mybatisplus.version>
         <springdoc.version>3.2.1</springdoc.version>
-        <fastjson.version>2.0.66</fastjson.version>
-        <hutool.version>5.8.48</hutool.version>
         <jjwt.version>0.13.0</jjwt.version>
-        <hessian.version>4.0.66</hessian.version>
         <jna.version>5.19.1</jna.version>
         <oshi.core.version>6.11.1</oshi.core.version>
         <guava.version>33.5.0-jre</guava.version>
         <commons-io.version>2.18.0</commons-io.version>
-
-        <hadoop.version>3.4.2</hadoop.version>
-        <hbase.version>2.6.7-hadoop3</hbase.version>
-        <hive.jdbc.version>4.2.1</hive.jdbc.version>
-        <phoenix.version>5.3.2</phoenix.version>
         <clickhouse.version>0.9.8</clickhouse.version>
     </properties>
 

@@ -10,7 +10,7 @@ import com.wugui.datax.rpc.remoting.invoker.call.CallType;
 import com.wugui.datax.rpc.remoting.invoker.reference.XxlRpcReferenceBean;
 import com.wugui.datax.rpc.remoting.invoker.route.LoadBalance;
 import com.wugui.datax.rpc.remoting.net.impl.netty_http.client.NettyHttpClient;
-import com.wugui.datax.rpc.serialize.impl.HessianSerializer;
+import com.wugui.datax.rpc.serialize.impl.JacksonSerializer;
 
 /**
  * executor-api client, test
@@ -52,7 +52,7 @@ public class ExecutorBizTest {
 
         XxlRpcReferenceBean referenceBean = new XxlRpcReferenceBean();
         referenceBean.setClient(NettyHttpClient.class);
-        referenceBean.setSerializer(HessianSerializer.class);
+        referenceBean.setSerializer(JacksonSerializer.class);
         referenceBean.setCallType(CallType.SYNC);
         referenceBean.setLoadBalance(LoadBalance.ROUND);
         referenceBean.setIface(ExecutorBiz.class);

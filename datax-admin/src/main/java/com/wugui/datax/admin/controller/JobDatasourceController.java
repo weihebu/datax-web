@@ -3,9 +3,9 @@ package com.wugui.datax.admin.controller;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.wugui.datax.admin.core.api.R;
-import com.wugui.datax.admin.core.util.LocalCacheUtil;
 import com.wugui.datax.admin.entity.JobDatasource;
 import com.wugui.datax.admin.service.JobDatasourceService;
+import com.wugui.datax.admin.tool.query.DatasourcePoolManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
@@ -34,6 +34,9 @@ public class JobDatasourceController extends BaseController {
      */
     @Autowired
     private JobDatasourceService jobJdbcDatasourceService;
+
+    @Autowired
+    private DatasourcePoolManager datasourcePoolManager;
 
     /**
      * 分页查询所有数据
@@ -99,15 +102,16 @@ public class JobDatasourceController extends BaseController {
     @PutMapping
     @Operation(summary = "修改数据")
     public R<Boolean> update(@RequestBody JobDatasource entity) {
-        LocalCacheUtil.remove(entity.getDatasourceName());
         JobDatasource d = jobJdbcDatasourceService.getById(entity.getId());
-        if (null != d.getJdbcUsername() && entity.getJdbcUsername().equals(d.getJdbcUsername())) {
+        if (d != null && null != d.getJdbcUsername() && d.getJdbcUsername().equals(entity.getJdbcUsername())) {
             entity.setJdbcUsername(null);
         }
-        if (null != entity.getJdbcPassword() && entity.getJdbcPassword().equals(d.getJdbcPassword())) {
+        if (d != null && null != entity.getJdbcPassword() && entity.getJdbcPassword().equals(d.getJdbcPassword())) {
             entity.setJdbcPassword(null);
         }
-        return success(this.jobJdbcDatasourceService.updateById(entity));
+        boolean updated = this.jobJdbcDatasourceService.updateById(entity);
+        datasourcePoolManager.evictDatasource(entity.getId());
+        return success(updated);
     }
 
     /**
@@ -119,7 +123,11 @@ public class JobDatasourceController extends BaseController {
     @DeleteMapping
     @Operation(summary = "删除数据")
     public R<Boolean> delete(@RequestParam("idList") List<Long> idList) {
-        return success(this.jobJdbcDatasourceService.removeByIds(idList));
+        boolean removed = this.jobJdbcDatasourceService.removeByIds(idList);
+        if (idList != null) {
+            idList.forEach(datasourcePoolManager::evictDatasource);
+        }
+        return success(removed);
     }
 
     /**

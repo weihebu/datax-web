@@ -1,6 +1,5 @@
 package com.wugui.datax.admin.controller;
 
-import cn.hutool.core.util.StrUtil;
 import com.wugui.datatx.core.biz.model.ReturnT;
 import com.wugui.datax.admin.core.util.I18nUtil;
 import com.wugui.datax.admin.entity.JobUser;
@@ -103,7 +102,7 @@ public class UserController {
     public ReturnT<String> update(@RequestBody JobUser jobUser) {
         if (StringUtils.hasText(jobUser.getPassword())) {
             String pwd = jobUser.getPassword().trim();
-            if (StrUtil.isBlank(pwd)) {
+            if (!StringUtils.hasText(pwd)) {
                 return new ReturnT<>(FAIL_CODE, I18nUtil.getString("system_no_blank") + "密码");
             }
 

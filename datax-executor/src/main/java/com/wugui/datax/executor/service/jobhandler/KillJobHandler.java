@@ -1,7 +1,6 @@
 package com.wugui.datax.executor.service.jobhandler;
 
 
-import cn.hutool.core.io.FileUtil;
 import com.wugui.datatx.core.biz.model.ReturnT;
 import com.wugui.datatx.core.biz.model.TriggerParam;
 import com.wugui.datatx.core.handler.IJobHandler;
@@ -10,7 +9,9 @@ import com.wugui.datatx.core.util.ProcessUtil;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
-import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
  * DataX任务终止
@@ -30,7 +31,11 @@ public class KillJobHandler extends IJobHandler {
         if (!CollectionUtils.isEmpty(jobTmpFiles)) {
             String pathname = jobTmpFiles.get(processId);
             if (pathname != null) {
-                FileUtil.del(new File(pathname));
+                try {
+                    Files.deleteIfExists(Path.of(pathname));
+                } catch (IOException ignored) {
+                    // ignore cleanup failure
+                }
                 jobTmpFiles.remove(processId);
             }
         }

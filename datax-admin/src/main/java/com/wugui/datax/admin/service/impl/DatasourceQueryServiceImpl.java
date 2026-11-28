@@ -1,17 +1,20 @@
 package com.wugui.datax.admin.service.impl;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.google.common.collect.Lists;
 import com.wugui.datax.admin.entity.JobDatasource;
 import com.wugui.datax.admin.service.DatasourceQueryService;
 import com.wugui.datax.admin.service.JobDatasourceService;
-import com.wugui.datax.admin.tool.query.*;
+import com.wugui.datax.admin.tool.query.BaseQueryTool;
+import com.wugui.datax.admin.tool.query.DatasourcePoolManager;
+import com.wugui.datax.admin.tool.query.MongoDBQueryTool;
+import com.wugui.datax.admin.tool.query.QueryToolFactory;
 import com.wugui.datax.admin.util.JdbcConstants;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -20,7 +23,7 @@ import java.util.List;
  *
  * @author zhouhongfa@gz-yibo.com
  * @ClassName JdbcDatasourceQueryServiceImpl
- * @Version 1.0
+ * @Version 2.0
  * @since 2019/7/31 20:51
  */
 @Service
@@ -29,84 +32,120 @@ public class DatasourceQueryServiceImpl implements DatasourceQueryService {
     @Autowired
     private JobDatasourceService jobDatasourceService;
 
+    @Autowired
+    private DatasourcePoolManager datasourcePoolManager;
+
     @Override
     public List<String> getDBs(Long id) throws IOException {
-        //获取数据源对象
         JobDatasource datasource = jobDatasourceService.getById(id);
-        return new MongoDBQueryTool(datasource).getDBNames();
+        if (datasource == null) {
+            return Lists.newArrayList();
+        }
+        try {
+            return datasourcePoolManager.getOrLoadMetadata(id, "dbs", "", () -> {
+                try {
+                    return new MongoDBQueryTool(datasource).getDBNames();
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
     }
-
 
     @Override
     public List<String> getTables(Long id, String tableSchema) throws IOException {
-        //获取数据源对象
         JobDatasource datasource = jobDatasourceService.getById(id);
-        //queryTool组装
-        if (ObjectUtil.isNull(datasource)) {
+        if (datasource == null) {
             return Lists.newArrayList();
         }
         if (JdbcConstants.HBASE.equals(datasource.getDatasource())) {
-            return new HBaseQueryTool(datasource).getTableNames();
-        } else if (JdbcConstants.MONGODB.equals(datasource.getDatasource())) {
-            return new MongoDBQueryTool(datasource).getCollectionNames(datasource.getDatabaseName());
-        } else {
-            BaseQueryTool qTool = QueryToolFactory.getByDbType(datasource);
-            if(StringUtils.isBlank(tableSchema)){
-                return qTool.getTableNames();
-            }else{
-                return qTool.getTableNames(tableSchema);
-            }
+            throw new UnsupportedOperationException("HBase native client has been removed in lightweight build; use RDBMS/ClickHouse/MongoDB datasources.");
+        }
+        String qualifier = StringUtils.defaultString(tableSchema);
+        try {
+            return datasourcePoolManager.getOrLoadMetadata(id, "tables", qualifier, () -> {
+                if (JdbcConstants.MONGODB.equals(datasource.getDatasource())) {
+                    try {
+                        return new MongoDBQueryTool(datasource).getCollectionNames(datasource.getDatabaseName());
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                }
+                BaseQueryTool qTool = QueryToolFactory.getByDbType(datasource);
+                if (StringUtils.isBlank(tableSchema)) {
+                    return qTool.getTableNames();
+                } else {
+                    return qTool.getTableNames(tableSchema);
+                }
+            });
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
         }
     }
 
     @Override
     public List<String> getTableSchema(Long id) {
-        //获取数据源对象
         JobDatasource datasource = jobDatasourceService.getById(id);
-        //queryTool组装
-        if (ObjectUtil.isNull(datasource)) {
+        if (datasource == null) {
             return Lists.newArrayList();
         }
-        BaseQueryTool qTool = QueryToolFactory.getByDbType(datasource);
-        return qTool.getTableSchema();
+        return datasourcePoolManager.getOrLoadMetadata(id, "schema", "", () -> {
+            BaseQueryTool qTool = QueryToolFactory.getByDbType(datasource);
+            return qTool.getTableSchema();
+        });
     }
 
     @Override
     public List<String> getCollectionNames(long id, String dbName) throws IOException {
-        //获取数据源对象
         JobDatasource datasource = jobDatasourceService.getById(id);
-        //queryTool组装
-        if (ObjectUtil.isNull(datasource)) {
+        if (datasource == null) {
             return Lists.newArrayList();
         }
-        return new MongoDBQueryTool(datasource).getCollectionNames(dbName);
+        try {
+            return datasourcePoolManager.getOrLoadMetadata(id, "collections", StringUtils.defaultString(dbName), () -> {
+                try {
+                    return new MongoDBQueryTool(datasource).getCollectionNames(dbName);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
     }
-
 
     @Override
     public List<String> getColumns(Long id, String tableName) throws IOException {
-        //获取数据源对象
         JobDatasource datasource = jobDatasourceService.getById(id);
-        //queryTool组装
-        if (ObjectUtil.isNull(datasource)) {
+        if (datasource == null) {
             return Lists.newArrayList();
         }
         if (JdbcConstants.HBASE.equals(datasource.getDatasource())) {
-            return new HBaseQueryTool(datasource).getColumns(tableName);
-        } else if (JdbcConstants.MONGODB.equals(datasource.getDatasource())) {
-            return new MongoDBQueryTool(datasource).getColumns(tableName);
-        } else {
-            BaseQueryTool queryTool = QueryToolFactory.getByDbType(datasource);
-            return queryTool.getColumnNames(tableName, datasource.getDatasource());
+            throw new UnsupportedOperationException("HBase native client has been removed in lightweight build; use RDBMS/ClickHouse/MongoDB datasources.");
+        }
+        try {
+            return datasourcePoolManager.getOrLoadMetadata(id, "columns", StringUtils.defaultString(tableName), () -> {
+                if (JdbcConstants.MONGODB.equals(datasource.getDatasource())) {
+                    try {
+                        return new MongoDBQueryTool(datasource).getColumns(tableName);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                }
+                BaseQueryTool queryTool = QueryToolFactory.getByDbType(datasource);
+                return queryTool.getColumnNames(tableName, datasource.getDatasource());
+            });
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
         }
     }
 
     @Override
     public List<String> getColumnsByQuerySql(Long datasourceId, String querySql) throws SQLException {
-        //获取数据源对象
         JobDatasource jdbcDatasource = jobDatasourceService.getById(datasourceId);
-        //queryTool组装
-        if (ObjectUtil.isNull(jdbcDatasource)) {
+        if (jdbcDatasource == null) {
             return Lists.newArrayList();
         }
         BaseQueryTool queryTool = QueryToolFactory.getByDbType(jdbcDatasource);

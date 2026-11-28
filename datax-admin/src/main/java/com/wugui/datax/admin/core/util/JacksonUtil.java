@@ -1,9 +1,12 @@
 package com.wugui.datax.admin.core.util;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JavaType;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -18,10 +21,23 @@ import tools.jackson.databind.json.JsonMapper;
 public class JacksonUtil {
     private static final Logger logger = LoggerFactory.getLogger(JacksonUtil.class);
 
-    private static final ObjectMapper objectMapper = JsonMapper.builder().build();
+    private static final ObjectMapper objectMapper = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
+
+    private static final ObjectMapper nonNullObjectMapper = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .changeDefaultPropertyInclusion(incl -> incl
+                    .withValueInclusion(JsonInclude.Include.NON_NULL)
+                    .withContentInclusion(JsonInclude.Include.NON_NULL))
+            .build();
 
     public static ObjectMapper getInstance() {
         return objectMapper;
+    }
+
+    public static ObjectMapper getNonNullInstance() {
+        return nonNullObjectMapper;
     }
 
     /**
@@ -33,6 +49,30 @@ public class JacksonUtil {
     public static String writeValueAsString(Object obj) {
         try {
             return getInstance().writeValueAsString(obj);
+        } catch (JacksonException e) {
+            logger.error(e.getMessage(), e);
+        }
+        return null;
+    }
+
+    /**
+     * bean、array、List、Map --> json (omitting null fields, matching DataX JSON expectations)
+     */
+    public static String writeValueAsStringNonNull(Object obj) {
+        try {
+            return getNonNullInstance().writeValueAsString(obj);
+        } catch (JacksonException e) {
+            logger.error(e.getMessage(), e);
+        }
+        return null;
+    }
+
+    /**
+     * string --> JsonNode
+     */
+    public static JsonNode readTree(String jsonStr) {
+        try {
+            return getInstance().readTree(jsonStr);
         } catch (JacksonException e) {
             logger.error(e.getMessage(), e);
         }

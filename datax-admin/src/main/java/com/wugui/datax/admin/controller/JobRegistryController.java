@@ -1,6 +1,5 @@
 package com.wugui.datax.admin.controller;
 
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.wugui.datax.admin.core.api.R;
@@ -69,10 +68,10 @@ public class JobRegistryController extends BaseController {
         pageHelperParams.forEach((k, v) -> {
             switch (k) {
                 case "ascs":
-                    queryWrapper.orderByAsc(StrUtil.toUnderlineCase(Objects.toString(v, "")));
+                    queryWrapper.orderByAsc(PageUtils.toUnderlineCase(Objects.toString(v, "")));
                     break;
                 case "descs":
-                    queryWrapper.orderByDesc(StrUtil.toUnderlineCase(Objects.toString(v, "")));
+                    queryWrapper.orderByDesc(PageUtils.toUnderlineCase(Objects.toString(v, "")));
                     break;
             }
         });
@@ -81,18 +80,18 @@ public class JobRegistryController extends BaseController {
         columnQueryMap.forEach((k, v) -> {
             switch (k) {
                 case "datasourceName":
-                    queryWrapper.like(StrUtil.toUnderlineCase(k), v);
+                    queryWrapper.like(PageUtils.toUnderlineCase(k), v);
                     break;
                 case "id":
                     String idStr = Objects.toString(v, "");
-                    if (cn.hutool.core.util.NumberUtil.isLong(idStr)) {
-                        queryWrapper.eq(StrUtil.toUnderlineCase(k), Long.parseLong(idStr));
+                    if (PageUtils.isLong(idStr)) {
+                        queryWrapper.eq(PageUtils.toUnderlineCase(k), Long.parseLong(idStr));
                     } else {
-                        queryWrapper.eq(StrUtil.toUnderlineCase(k), v);
+                        queryWrapper.eq(PageUtils.toUnderlineCase(k), v);
                     }
                     break;
                 default:
-                    queryWrapper.eq(StrUtil.toUnderlineCase(k), v);
+                    queryWrapper.eq(PageUtils.toUnderlineCase(k), v);
             }
         });
 

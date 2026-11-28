@@ -7,7 +7,7 @@ import com.wugui.datax.rpc.remoting.net.params.BaseCallback;
 import com.wugui.datax.rpc.remoting.net.params.XxlRpcRequest;
 import com.wugui.datax.rpc.remoting.net.params.XxlRpcResponse;
 import com.wugui.datax.rpc.serialize.Serializer;
-import com.wugui.datax.rpc.serialize.impl.HessianSerializer;
+import com.wugui.datax.rpc.serialize.impl.JacksonSerializer;
 import com.wugui.datax.rpc.util.IpUtil;
 import com.wugui.datax.rpc.util.NetUtil;
 import com.wugui.datax.rpc.util.ThrowableUtil;
@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Type;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -30,7 +31,7 @@ public class XxlRpcProviderFactory {
 	// ---------------------- config ----------------------
 
 	private Class<? extends Server> server = NettyServer.class;
-	private Class<? extends Serializer> serializer = HessianSerializer.class;
+	private Class<? extends Serializer> serializer = JacksonSerializer.class;
 
 	private int corePoolSize = 60;
 	private int maxPoolSize = 300;
@@ -237,6 +238,14 @@ public class XxlRpcProviderFactory {
 
             Method method = serviceClass.getMethod(methodName, parameterTypes);
             method.setAccessible(true);
+			if (parameters != null && parameters.length > 0) {
+				Type[] genericParamTypes = method.getGenericParameterTypes();
+				Object[] converted = new Object[parameters.length];
+				for (int i = 0; i < parameters.length; i++) {
+					converted[i] = JacksonSerializer.convertValue(parameters[i], genericParamTypes[i]);
+				}
+				parameters = converted;
+			}
 			Object result = method.invoke(serviceBean, parameters);
 
 			/*FastClass serviceFastClass = FastClass.create(serviceClass);

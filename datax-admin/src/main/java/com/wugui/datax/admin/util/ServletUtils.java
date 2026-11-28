@@ -1,8 +1,7 @@
 package com.wugui.datax.admin.util;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.json.JSONUtil;
+import com.wugui.datax.admin.core.util.JacksonUtil;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -82,7 +81,7 @@ public class ServletUtils {
         String submitMehtod = request.getMethod();
         // GET
         if (submitMehtod.equals("GET")) {
-            if (StrUtil.isNotEmpty(request.getQueryString())) {
+            if (StringUtils.isNotEmpty(request.getQueryString())) {
                 return new String(request.getQueryString().getBytes("iso-8859-1"), "utf-8").replaceAll("%22", "\"");
             } else {
                 return new String("".getBytes("iso-8859-1"), "utf-8").replaceAll("%22", "\"");
@@ -156,12 +155,12 @@ public class ServletUtils {
         }
 
         String uri = request.getRequestURI();
-        if (StrUtil.containsAnyIgnoreCase(uri, ".json", ".xml")) {
+        if (StringUtils.containsIgnoreCase(uri, ".json") || StringUtils.containsIgnoreCase(uri, ".xml")) {
             return true;
         }
 
         String ajax = request.getParameter("__ajax");
-        if (StrUtil.containsAnyIgnoreCase(ajax, "json", "xml")) {
+        if (StringUtils.containsIgnoreCase(ajax, "json") || StringUtils.containsIgnoreCase(ajax, "xml")) {
             return true;
         }
 
@@ -282,11 +281,12 @@ public class ServletUtils {
      * @param request 请求对象
      * @return 返回Map对象
      */
+    @SuppressWarnings("unchecked")
     public static Map<String, Object> getExtParams(ServletRequest request) {
         Map<String, Object> paramMap = null;
-        String params = StrUtil.trim(request.getParameter(DEFAULT_PARAMS_PARAM));
-        if (StrUtil.isNotBlank(params) && StrUtil.startWith(params, "{")) {
-            paramMap = (Map) JSONUtil.parseObj(params);
+        String params = StringUtils.trimToEmpty(request.getParameter(DEFAULT_PARAMS_PARAM));
+        if (StringUtils.isNotBlank(params) && params.startsWith("{")) {
+            paramMap = JacksonUtil.readValue(params, Map.class);
         } else {
             paramMap = getParametersStartingWith(ServletUtils.getRequest(), DEFAULT_PARAM_PREFIX_PARAM);
         }

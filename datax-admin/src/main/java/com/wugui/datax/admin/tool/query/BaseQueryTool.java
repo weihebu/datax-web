@@ -1,112 +1,122 @@
 package com.wugui.datax.admin.tool.query;
 
-import cn.hutool.core.util.StrUtil;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.wugui.datatx.core.util.Constants;
-import com.wugui.datax.admin.core.util.LocalCacheUtil;
 import com.wugui.datax.admin.entity.JobDatasource;
 import com.wugui.datax.admin.tool.database.ColumnInfo;
 import com.wugui.datax.admin.tool.database.DasColumn;
 import com.wugui.datax.admin.tool.database.TableInfo;
 import com.wugui.datax.admin.tool.meta.DatabaseInterface;
 import com.wugui.datax.admin.tool.meta.DatabaseMetaFactory;
-import com.wugui.datax.admin.util.AESUtil;
 import com.wugui.datax.admin.util.JdbcConstants;
 import com.wugui.datax.admin.util.JdbcUtils;
-import com.zaxxer.hikari.HikariDataSource;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.sql.DataSource;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
- * 抽象查询工具
+ * 抽象查询工具（基于 Caffeine 托管 HikariDataSource 连接池与系统目录快速查询）
  *
  * @author zhouhongfa@gz-yibo.com
  * @ClassName BaseQueryTool
- * @Version 1.0
+ * @Version 2.0
  * @since 2019/7/18 9:22
  */
 public abstract class BaseQueryTool implements QueryToolInterface {
 
     protected static final Logger logger = LoggerFactory.getLogger(BaseQueryTool.class);
+
     /**
      * 用于获取查询语句
      */
-    private DatabaseInterface sqlBuilder;
+    private final DatabaseInterface sqlBuilder;
 
-    private DataSource datasource;
+    private final DatasourcePoolManager.PooledJdbcDatasource pooledDatasource;
 
-    private Connection connection;
-    /**
-     * 当前数据库名
-     */
-    private String currentSchema;
-    private String currentDatabase;
+    private final String currentDatabase;
+
+    private final String jdbcUsername;
 
     /**
-     * 构造方法
+     * 构造方法（零额外网络往返，直接绑定已缓存的 HikariDataSource 连接池）
      *
      * @param jobDatasource
      */
     BaseQueryTool(JobDatasource jobDatasource) throws SQLException {
-        if (LocalCacheUtil.get(jobDatasource.getDatasourceName()) == null) {
-            getDataSource(jobDatasource);
-        } else {
-            this.connection = (Connection) LocalCacheUtil.get(jobDatasource.getDatasourceName());
-            if (!this.connection.isValid(500)) {
-                LocalCacheUtil.remove(jobDatasource.getDatasourceName());
-                getDataSource(jobDatasource);
-            }
-        }
-        sqlBuilder = DatabaseMetaFactory.getByDbType(jobDatasource.getDatasource());
-        currentSchema = getSchema(jobDatasource.getJdbcUsername());
-        currentDatabase = jobDatasource.getDatasource();
-        LocalCacheUtil.set(jobDatasource.getDatasourceName(), this.connection, 4 * 60 * 60 * 1000);
+        this.pooledDatasource = DatasourcePoolManager.getInstance().getOrCreateJdbcPool(jobDatasource);
+        this.sqlBuilder = DatabaseMetaFactory.getByDbType(jobDatasource.getDatasource());
+        this.currentDatabase = jobDatasource.getDatasource();
+        this.jdbcUsername = DatasourcePoolManager.decryptIfPossible(jobDatasource.getJdbcUsername());
     }
 
-    private void getDataSource(JobDatasource jobDatasource) throws SQLException {
-        String userName = AESUtil.decrypt(jobDatasource.getJdbcUsername());
-
-        //这里默认使用 hikari 数据源
-        HikariDataSource dataSource = new HikariDataSource();
-        dataSource.setUsername(userName);
-        dataSource.setPassword(AESUtil.decrypt(jobDatasource.getJdbcPassword()));
-        dataSource.setJdbcUrl(jobDatasource.getJdbcUrl());
-        dataSource.setDriverClassName(JdbcUtils.normalizeDriverClassName(jobDatasource.getJdbcDriverClass()));
-        dataSource.setMaximumPoolSize(1);
-        dataSource.setMinimumIdle(0);
-        dataSource.setConnectionTimeout(30000);
-        this.datasource = dataSource;
-        this.connection = this.datasource.getConnection();
+    protected Connection getConnection() throws SQLException {
+        return this.pooledDatasource.getDataSource().getConnection();
     }
 
-    //根据connection获取schema
-    private String getSchema(String jdbcUsername) {
-        String res = null;
+    protected int getQueryTimeoutSeconds() {
+        return DatasourcePoolManager.getInstance().getQueryTimeoutSeconds();
+    }
+
+    protected void applyQueryTimeout(Statement stmt) {
         try {
-            res = connection.getCatalog();
-        } catch (SQLException e) {
-            try {
-                res = connection.getSchema();
-            } catch (SQLException e1) {
-                logger.error("[SQLException getSchema Exception] --> "
-                        + "the exception message is:" + e1.getMessage());
-            }
-            logger.error("[getSchema Exception] --> "
-                    + "the exception message is:" + e.getMessage());
+            stmt.setQueryTimeout(getQueryTimeoutSeconds());
+        } catch (SQLException | AbstractMethodError | UnsupportedOperationException ignored) {
+            // Some JDBC drivers (e.g. older OLAP drivers) may not support setQueryTimeout
         }
-        // 如果res是null，则将用户名当作 schema
-        if (StrUtil.isBlank(res) && StringUtils.isNotBlank(jdbcUsername)) {
-            res = jdbcUsername.toUpperCase();
+    }
+
+    /**
+     * Lazily resolve and cache schema/catalog once per datasource pool.
+     */
+    protected String getCurrentSchema(Connection conn) {
+        String cached = pooledDatasource.getCachedSchema();
+        if (StringUtils.isNotBlank(cached)) {
+            return cached;
+        }
+        String res = null;
+        if (JdbcConstants.POSTGRESQL.equals(currentDatabase)) {
+            try {
+                res = conn.getSchema();
+            } catch (SQLException ignored) {
+                // fallback below
+            }
+            if (StringUtils.isBlank(res)) {
+                res = "public";
+            }
+        } else {
+            try {
+                res = conn.getCatalog();
+            } catch (SQLException e) {
+                try {
+                    res = conn.getSchema();
+                } catch (SQLException e1) {
+                    logger.debug("[getSchema Exception] --> {}", e1.getMessage());
+                }
+            }
+            if (StringUtils.isBlank(res)) {
+                try {
+                    res = conn.getSchema();
+                } catch (SQLException ignored) {
+                    // fallback below
+                }
+            }
+            if (StringUtils.isBlank(res) && StringUtils.isNotBlank(jdbcUsername)) {
+                res = jdbcUsername.toUpperCase();
+            }
+        }
+        if (StringUtils.isNotBlank(res)) {
+            pooledDatasource.setCachedSchema(res);
         }
         return res;
     }
@@ -116,7 +126,7 @@ public abstract class BaseQueryTool implements QueryToolInterface {
     public TableInfo buildTableInfo(String tableName) {
         //获取表信息
         List<Map<String, Object>> tableInfos = this.getTableInfo(tableName);
-        if (tableInfos.isEmpty()) {
+        if (tableInfos == null || tableInfos.isEmpty()) {
             throw new NullPointerException("查询出错! ");
         }
 
@@ -125,8 +135,7 @@ public abstract class BaseQueryTool implements QueryToolInterface {
         List tValues = new ArrayList(tableInfos.get(0).values());
 
         tableInfo.setName(Objects.toString(tValues.get(0), ""));
-        tableInfo.setComment(Objects.toString(tValues.get(1), ""));
-
+        tableInfo.setComment(tValues.size() > 1 ? Objects.toString(tValues.get(1), "") : "");
 
         //获取所有字段
         List<ColumnInfo> fullColumn = getColumns(tableName);
@@ -134,16 +143,11 @@ public abstract class BaseQueryTool implements QueryToolInterface {
 
         //获取主键列
         List<String> primaryKeys = getPrimaryKeys(tableName);
-        logger.info("主键列为：{}", primaryKeys);
+        logger.debug("主键列为：{}", primaryKeys);
 
         //设置ifPrimaryKey标志
-        fullColumn.forEach(e -> {
-            if (primaryKeys.contains(e.getName())) {
-                e.setIfPrimaryKey(true);
-            } else {
-                e.setIfPrimaryKey(false);
-            }
-        });
+        Set<String> pkSet = new HashSet<>(primaryKeys);
+        fullColumn.forEach(e -> e.setIfPrimaryKey(pkSet.contains(e.getName())));
         return tableInfo;
     }
 
@@ -151,13 +155,12 @@ public abstract class BaseQueryTool implements QueryToolInterface {
     @Override
     public List<Map<String, Object>> getTableInfo(String tableName) {
         String sqlQueryTableNameComment = sqlBuilder.getSQLQueryTableNameComment();
-        logger.info(sqlQueryTableNameComment);
         List<Map<String, Object>> res = null;
-        try {
-            res = JdbcUtils.executeQuery(connection, sqlQueryTableNameComment, ImmutableList.of(currentSchema, tableName));
+        try (Connection conn = getConnection()) {
+            String schema = getCurrentSchema(conn);
+            res = JdbcUtils.executeQuery(conn, sqlQueryTableNameComment, ImmutableList.of(schema, tableName));
         } catch (SQLException e) {
-            logger.error("[getTableInfo Exception] --> "
-                    + "the exception message is:" + e.getMessage());
+            logger.error("[getTableInfo Exception] --> {}", e.getMessage());
         }
         return res;
     }
@@ -165,41 +168,30 @@ public abstract class BaseQueryTool implements QueryToolInterface {
     @Override
     public List<Map<String, Object>> getTables() {
         String sqlQueryTables = sqlBuilder.getSQLQueryTables();
-        logger.info(sqlQueryTables);
         List<Map<String, Object>> res = null;
-        try {
-            res = JdbcUtils.executeQuery(connection, sqlQueryTables, ImmutableList.of(currentSchema));
+        try (Connection conn = getConnection()) {
+            String schema = getCurrentSchema(conn);
+            res = JdbcUtils.executeQuery(conn, sqlQueryTables, ImmutableList.of(schema));
         } catch (SQLException e) {
-            logger.error("[getTables Exception] --> "
-                    + "the exception message is:" + e.getMessage());
+            logger.error("[getTables Exception] --> {}", e.getMessage());
         }
         return res;
     }
 
     @Override
     public List<ColumnInfo> getColumns(String tableName) {
-
         List<ColumnInfo> fullColumn = Lists.newArrayList();
-        //获取指定表的所有字段
-        try {
-            //获取查询指定表所有字段的sql语句
-            String querySql = sqlBuilder.getSQLQueryFields(tableName);
-            logger.info("querySql: {}", querySql);
-
-            //获取所有字段
-            Statement statement = connection.createStatement();
-            ResultSet resultSet = statement.executeQuery(querySql);
-            ResultSetMetaData metaData = resultSet.getMetaData();
-
-            List<DasColumn> dasColumns = buildDasColumn(tableName, metaData);
-            statement.close();
-
-            //构建 fullColumn
-            fullColumn = buildFullColumn(dasColumns);
-
+        String querySql = sqlBuilder.getSQLQueryFields(tableName);
+        try (Connection conn = getConnection();
+             Statement statement = conn.createStatement()) {
+            applyQueryTimeout(statement);
+            try (ResultSet resultSet = statement.executeQuery(querySql)) {
+                ResultSetMetaData metaData = resultSet.getMetaData();
+                List<DasColumn> dasColumns = buildDasColumn(conn, tableName, metaData);
+                fullColumn = buildFullColumn(dasColumns);
+            }
         } catch (SQLException e) {
-            logger.error("[getColumns Exception] --> "
-                    + "the exception message is:" + e.getMessage());
+            logger.error("[getColumns Exception] --> {}", e.getMessage());
         }
         return fullColumn;
     }
@@ -218,8 +210,8 @@ public abstract class BaseQueryTool implements QueryToolInterface {
         return res;
     }
 
-    //构建DasColumn对象
-    private List<DasColumn> buildDasColumn(String tableName, ResultSetMetaData metaData) {
+    //构建DasColumn对象（批量拉取注释，消除 N+1 查询）
+    private List<DasColumn> buildDasColumn(Connection conn, String tableName, ResultSetMetaData metaData) {
         List<DasColumn> res = Lists.newArrayList();
         try {
             int columnCount = metaData.getColumnCount();
@@ -229,170 +221,243 @@ public abstract class BaseQueryTool implements QueryToolInterface {
                 dasColumn.setColumnTypeName(metaData.getColumnTypeName(i));
                 dasColumn.setColumnName(metaData.getColumnName(i));
                 dasColumn.setIsNull(metaData.isNullable(i));
-
                 res.add(dasColumn);
             }
 
-            Statement statement = connection.createStatement();
-
-            if (currentDatabase.equals(JdbcConstants.MYSQL) || currentDatabase.equals(JdbcConstants.ORACLE)) {
-                DatabaseMetaData databaseMetaData = connection.getMetaData();
-
-                ResultSet resultSet = databaseMetaData.getPrimaryKeys(null, null, tableName);
-
-                while (resultSet.next()) {
-                    String name = resultSet.getString("COLUMN_NAME");
-                    res.forEach(e -> {
-                        if (e.getColumnName().equals(name)) {
-                            e.setIsprimaryKey(true);
-
-                        } else {
-                            e.setIsprimaryKey(false);
-                        }
-                    });
+            if (JdbcConstants.MYSQL.equals(currentDatabase) || JdbcConstants.ORACLE.equals(currentDatabase)) {
+                String schema = getCurrentSchema(conn);
+                String pureTable = extractPureTableName(tableName);
+                Set<String> pkSet = new HashSet<>();
+                DatabaseMetaData databaseMetaData = conn.getMetaData();
+                try (ResultSet pkRs = databaseMetaData.getPrimaryKeys(null, null, pureTable)) {
+                    while (pkRs.next()) {
+                        pkSet.add(pkRs.getString("COLUMN_NAME"));
+                    }
+                }
+                for (DasColumn col : res) {
+                    col.setIsprimaryKey(pkSet.contains(col.getColumnName()));
                 }
 
-                res.forEach(e -> {
-                    String sqlQueryComment = sqlBuilder.getSQLQueryComment(currentSchema, tableName, e.getColumnName());
-                    //查询字段注释
-                    try {
-                        ResultSet resultSetComment = statement.executeQuery(sqlQueryComment);
-                        while (resultSetComment.next()) {
-                            e.setColumnComment(resultSetComment.getString(1));
-                        }
-                        JdbcUtils.close(resultSetComment);
-                    } catch (SQLException e1) {
-                        logger.error("[buildDasColumn executeQuery Exception] --> "
-                                + "the exception message is:" + e1.getMessage());
+                Map<String, String> commentMap = loadTableColumnCommentsBatch(conn, schema, pureTable);
+                for (DasColumn col : res) {
+                    String comment = commentMap.get(col.getColumnName());
+                    if (comment != null) {
+                        col.setColumnComment(comment);
                     }
-                });
+                }
             }
-
-            JdbcUtils.close(statement);
         } catch (SQLException e) {
-            logger.error("[buildDasColumn Exception] --> "
-                    + "the exception message is:" + e.getMessage());
+            logger.error("[buildDasColumn Exception] --> {}", e.getMessage());
         }
         return res;
+    }
+
+    private Map<String, String> loadTableColumnCommentsBatch(Connection conn, String schema, String pureTable) {
+        Map<String, String> comments = new HashMap<>();
+        String sql;
+        boolean hasSchemaParam;
+        if (JdbcConstants.MYSQL.equals(currentDatabase)) {
+            sql = "SELECT COLUMN_NAME, COLUMN_COMMENT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?";
+            hasSchemaParam = true;
+        } else if (JdbcConstants.ORACLE.equals(currentDatabase)) {
+            sql = "SELECT column_name, comments FROM user_col_comments WHERE table_name = UPPER(?)";
+            hasSchemaParam = false;
+        } else {
+            return comments;
+        }
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            applyQueryTimeout(ps);
+            if (hasSchemaParam) {
+                ps.setString(1, schema);
+                ps.setString(2, pureTable);
+            } else {
+                ps.setString(1, pureTable);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    comments.put(rs.getString(1), rs.getString(2));
+                }
+            }
+        } catch (SQLException e) {
+            logger.debug("[loadTableColumnCommentsBatch Exception] --> {}", e.getMessage());
+        }
+        return comments;
     }
 
     //获取指定表的主键，可能是多个，所以用list
     private List<String> getPrimaryKeys(String tableName) {
         List<String> res = Lists.newArrayList();
         String sqlQueryPrimaryKey = sqlBuilder.getSQLQueryPrimaryKey();
-        try {
-            List<Map<String, Object>> pkColumns = JdbcUtils.executeQuery(connection, sqlQueryPrimaryKey, ImmutableList.of(currentSchema, tableName));
-            //返回主键名称即可
+        if (StringUtils.isBlank(sqlQueryPrimaryKey)) {
+            return res;
+        }
+        try (Connection conn = getConnection()) {
+            String[] schemaAndTable = splitSchemaAndTable(conn, tableName);
+            List<Map<String, Object>> pkColumns = JdbcUtils.executeQuery(conn, sqlQueryPrimaryKey,
+                    ImmutableList.of(schemaAndTable[0], schemaAndTable[1]));
             pkColumns.forEach(e -> res.add((String) new ArrayList<>(e.values()).get(0)));
         } catch (SQLException e) {
-            logger.error("[getPrimaryKeys Exception] --> "
-                    + "the exception message is:" + e.getMessage());
+            logger.error("[getPrimaryKeys Exception] --> {}", e.getMessage());
         }
         return res;
     }
 
     @Override
     public List<String> getColumnNames(String tableName, String datasource) {
-
         List<String> res = Lists.newArrayList();
-        Statement stmt = null;
-        ResultSet rs = null;
-        try {
-            //获取查询指定表所有字段的sql语句
-            String querySql = sqlBuilder.getSQLQueryFields(tableName);
-            logger.info("querySql: {}", querySql);
-
-            //获取所有字段
-            stmt = connection.createStatement();
-            rs = stmt.executeQuery(querySql);
-            ResultSetMetaData metaData = rs.getMetaData();
-
-            int columnCount = metaData.getColumnCount();
-            for (int i = 1; i <= columnCount; i++) {
-                String columnName = metaData.getColumnName(i);
-                if (JdbcConstants.HIVE.equals(datasource)) {
-                    if (columnName.contains(Constants.SPLIT_POINT)) {
-                        res.add(i - 1 + Constants.SPLIT_SCOLON + columnName.substring(columnName.indexOf(Constants.SPLIT_POINT) + 1) + Constants.SPLIT_SCOLON + metaData.getColumnTypeName(i));
-                    } else {
-                        res.add(i - 1 + Constants.SPLIT_SCOLON + columnName + Constants.SPLIT_SCOLON + metaData.getColumnTypeName(i));
-                    }
-                } else {
-                    res.add(columnName);
+        try (Connection conn = getConnection()) {
+            // Fast path: direct system catalog query for PostgreSQL & MySQL (avoids SELECT * FROM partitioned/view WHERE 1=0)
+            if (JdbcConstants.POSTGRESQL.equals(datasource) || JdbcConstants.MYSQL.equals(datasource)) {
+                List<String> catalogCols = queryColumnsFromCatalog(conn, tableName, datasource);
+                if (!catalogCols.isEmpty()) {
+                    return catalogCols;
                 }
+            }
 
+            String querySql = sqlBuilder.getSQLQueryFields(tableName);
+            logger.debug("querySql: {}", querySql);
+            try (Statement stmt = conn.createStatement()) {
+                applyQueryTimeout(stmt);
+                try (ResultSet rs = stmt.executeQuery(querySql)) {
+                    ResultSetMetaData metaData = rs.getMetaData();
+                    int columnCount = metaData.getColumnCount();
+                    for (int i = 1; i <= columnCount; i++) {
+                        String columnName = metaData.getColumnName(i);
+                        if (JdbcConstants.HIVE.equals(datasource)) {
+                            if (columnName.contains(Constants.SPLIT_POINT)) {
+                                res.add(i - 1 + Constants.SPLIT_SCOLON + columnName.substring(columnName.indexOf(Constants.SPLIT_POINT) + 1) + Constants.SPLIT_SCOLON + metaData.getColumnTypeName(i));
+                            } else {
+                                res.add(i - 1 + Constants.SPLIT_SCOLON + columnName + Constants.SPLIT_SCOLON + metaData.getColumnTypeName(i));
+                            }
+                        } else {
+                            res.add(columnName);
+                        }
+                    }
+                }
             }
         } catch (SQLException e) {
-            logger.error("[getColumnNames Exception] --> "
-                    + "the exception message is:" + e.getMessage());
-        } finally {
-            JdbcUtils.close(rs);
-            JdbcUtils.close(stmt);
+            logger.error("[getColumnNames Exception] --> {}", e.getMessage());
         }
         return res;
     }
 
+    private List<String> queryColumnsFromCatalog(Connection conn, String tableName, String datasource) {
+        List<String> cols = new ArrayList<>();
+        String sql;
+        if (JdbcConstants.POSTGRESQL.equals(datasource)) {
+            sql = sqlBuilder.getSQLQueryColumns();
+        } else if (JdbcConstants.MYSQL.equals(datasource)) {
+            sql = "SELECT column_name FROM information_schema.columns WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position";
+        } else {
+            return cols;
+        }
+        if (StringUtils.isBlank(sql)) {
+            return cols;
+        }
+        String[] schemaAndTable = splitSchemaAndTable(conn, tableName);
+        if (StringUtils.isBlank(schemaAndTable[0]) || StringUtils.isBlank(schemaAndTable[1])) {
+            return cols;
+        }
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            applyQueryTimeout(ps);
+            ps.setString(1, schemaAndTable[0]);
+            ps.setString(2, schemaAndTable[1]);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    cols.add(rs.getString(1));
+                }
+            }
+        } catch (SQLException e) {
+            logger.debug("[queryColumnsFromCatalog fallback] table={}, reason={}", tableName, e.getMessage());
+        }
+        return cols;
+    }
+
+    private String[] splitSchemaAndTable(Connection conn, String tableName) {
+        if (StringUtils.isBlank(tableName)) {
+            return new String[]{"", ""};
+        }
+        String trimmed = tableName.trim();
+        int dotIdx = trimmed.indexOf('.');
+        if (dotIdx > 0 && dotIdx < trimmed.length() - 1) {
+            String schema = stripIdentifierQuotes(trimmed.substring(0, dotIdx));
+            String table = stripIdentifierQuotes(trimmed.substring(dotIdx + 1));
+            return new String[]{schema, table};
+        }
+        return new String[]{StringUtils.defaultString(getCurrentSchema(conn)), stripIdentifierQuotes(trimmed)};
+    }
+
+    private String extractPureTableName(String tableName) {
+        if (StringUtils.isBlank(tableName)) {
+            return "";
+        }
+        String trimmed = tableName.trim();
+        int dotIdx = trimmed.lastIndexOf('.');
+        String pure = dotIdx >= 0 ? trimmed.substring(dotIdx + 1) : trimmed;
+        return stripIdentifierQuotes(pure);
+    }
+
+    private String stripIdentifierQuotes(String ident) {
+        if (ident == null) {
+            return "";
+        }
+        return ident.trim().replace("`", "").replace("\"", "").replace("[", "").replace("]", "");
+    }
+
     @Override
     public List<String> getTableNames(String tableSchema) {
-        List<String> tables = new ArrayList<String>();
-        Statement stmt = null;
-        ResultSet rs = null;
-        try {
-            stmt = connection.createStatement();
-            //获取sql
-            String sql = getSQLQueryTables(tableSchema);
-            rs = stmt.executeQuery(sql);
-            while (rs.next()) {
-                String tableName = rs.getString(1);
-                tables.add(tableName);
+        List<String> tables = new ArrayList<>();
+        String sql = getSQLQueryTables(tableSchema);
+        if (StringUtils.isBlank(sql)) {
+            return tables;
+        }
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement()) {
+            applyQueryTimeout(stmt);
+            try (ResultSet rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    tables.add(rs.getString(1));
+                }
             }
             tables.sort(Comparator.naturalOrder());
         } catch (SQLException e) {
-            logger.error("[getTableNames Exception] --> "
-                    + "the exception message is:" + e.getMessage());
-        } finally {
-            JdbcUtils.close(rs);
-            JdbcUtils.close(stmt);
+            logger.error("[getTableNames Exception] --> {}", e.getMessage());
         }
         return tables;
     }
 
     @Override
     public List<String> getTableNames() {
-        List<String> tables = new ArrayList<String>();
-        Statement stmt = null;
-        ResultSet rs = null;
-        try {
-            stmt = connection.createStatement();
-            //获取sql
-            String sql = getSQLQueryTables();
-            rs = stmt.executeQuery(sql);
-            while (rs.next()) {
-                String tableName = rs.getString(1);
-                tables.add(tableName);
+        List<String> tables = new ArrayList<>();
+        String sql = getSQLQueryTables();
+        if (StringUtils.isBlank(sql)) {
+            return tables;
+        }
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement()) {
+            applyQueryTimeout(stmt);
+            try (ResultSet rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    tables.add(rs.getString(1));
+                }
             }
         } catch (SQLException e) {
-            logger.error("[getTableNames Exception] --> "
-                    + "the exception message is:" + e.getMessage());
-        } finally {
-            JdbcUtils.close(rs);
-            JdbcUtils.close(stmt);
+            logger.error("[getTableNames Exception] --> {}", e.getMessage());
         }
         return tables;
     }
 
     public Boolean dataSourceTest() {
-        try {
-            DatabaseMetaData metaData = connection.getMetaData();
+        try (Connection conn = getConnection()) {
+            DatabaseMetaData metaData = conn.getMetaData();
             if (metaData.getDatabaseProductName().length() > 0) {
                 return true;
             }
         } catch (SQLException e) {
-            logger.error("[dataSourceTest Exception] --> "
-                    + "the exception message is:" + e.getMessage());
+            logger.error("[dataSourceTest Exception] --> {}", e.getMessage());
         }
         return false;
     }
-
 
     protected String getSQLQueryTables(String tableSchema) {
         return sqlBuilder.getSQLQueryTables(tableSchema);
@@ -409,62 +474,50 @@ public abstract class BaseQueryTool implements QueryToolInterface {
 
     @Override
     public List<String> getColumnsByQuerySql(String querySql) throws SQLException {
-
         List<String> res = Lists.newArrayList();
-        Statement stmt = null;
-        ResultSet rs = null;
-        try {
-            querySql = querySql.replace(";", "");
-            //拼装sql语句，在后面加上 where 1=0 即可
-            String sql = querySql.concat(" where 1=0");
-            //判断是否已有where，如果是，则加 and 1=0
-            //从最后一个 ) 开始找 where，或者整个语句找
-            if (querySql.contains(")")) {
-                if (querySql.substring(querySql.indexOf(")")).contains("where")) {
-                    sql = querySql.concat(" and 1=0");
-                }
-            } else {
-                if (querySql.contains("where")) {
-                    sql = querySql.concat(" and 1=0");
+        querySql = querySql.replace(";", "");
+        //拼装sql语句，在后面加上 where 1=0 即可
+        String sql = querySql.concat(" where 1=0");
+        //判断是否已有where，如果是，则加 and 1=0
+        String lowerSql = querySql.toLowerCase();
+        if (lowerSql.contains(")")) {
+            if (lowerSql.substring(lowerSql.lastIndexOf(")")).contains("where")) {
+                sql = querySql.concat(" and 1=0");
+            }
+        } else {
+            if (lowerSql.contains("where")) {
+                sql = querySql.concat(" and 1=0");
+            }
+        }
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement()) {
+            applyQueryTimeout(stmt);
+            try (ResultSet rs = stmt.executeQuery(sql)) {
+                ResultSetMetaData metaData = rs.getMetaData();
+                int columnCount = metaData.getColumnCount();
+                for (int i = 1; i <= columnCount; i++) {
+                    res.add(metaData.getColumnName(i));
                 }
             }
-            //获取所有字段
-            stmt = connection.createStatement();
-            rs = stmt.executeQuery(sql);
-            ResultSetMetaData metaData = rs.getMetaData();
-
-            int columnCount = metaData.getColumnCount();
-            for (int i = 1; i <= columnCount; i++) {
-                res.add(metaData.getColumnName(i));
-            }
-        } finally {
-            JdbcUtils.close(rs);
-            JdbcUtils.close(stmt);
         }
         return res;
     }
 
     @Override
     public long getMaxIdVal(String tableName, String primaryKey) {
-        Statement stmt = null;
-        ResultSet rs = null;
         long maxVal = 0;
-        try {
-            stmt = connection.createStatement();
-            //获取sql
-            String sql = getSQLMaxID(tableName, primaryKey);
-            rs = stmt.executeQuery(sql);
-            rs.next();
-            maxVal = rs.getLong(1);
+        String sql = getSQLMaxID(tableName, primaryKey);
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement()) {
+            applyQueryTimeout(stmt);
+            try (ResultSet rs = stmt.executeQuery(sql)) {
+                if (rs.next()) {
+                    maxVal = rs.getLong(1);
+                }
+            }
         } catch (SQLException e) {
-            logger.error("[getMaxIdVal Exception] --> "
-                    + "the exception message is:" + e.getMessage());
-        } finally {
-            JdbcUtils.close(rs);
-            JdbcUtils.close(stmt);
+            logger.error("[getMaxIdVal Exception] --> {}", e.getMessage());
         }
-
-
         return maxVal;
     }
 
@@ -476,37 +529,31 @@ public abstract class BaseQueryTool implements QueryToolInterface {
         if (StringUtils.isBlank(querySql)) {
             return;
         }
-        Statement stmt = null;
-        try {
-            stmt = connection.createStatement();
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement()) {
+            applyQueryTimeout(stmt);
             stmt.executeUpdate(querySql);
         } catch (SQLException e) {
-            logger.error("[executeCreateTableSql Exception] --> "
-                    + "the exception message is:" + e.getMessage());
-        } finally {
-            JdbcUtils.close(stmt);
+            logger.error("[executeCreateTableSql Exception] --> {}", e.getMessage());
         }
     }
 
     public List<String> getTableSchema() {
         List<String> schemas = new ArrayList<>();
-        Statement stmt = null;
-        ResultSet rs = null;
-        try {
-            stmt = connection.createStatement();
-            //获取sql
-            String sql = getSQLQueryTableSchema();
-            rs = stmt.executeQuery(sql);
-            while (rs.next()) {
-                String tableName = rs.getString(1);
-                schemas.add(tableName);
+        String sql = getSQLQueryTableSchema();
+        if (StringUtils.isBlank(sql)) {
+            return schemas;
+        }
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement()) {
+            applyQueryTimeout(stmt);
+            try (ResultSet rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    schemas.add(rs.getString(1));
+                }
             }
         } catch (SQLException e) {
-            logger.error("[getTableNames Exception] --> "
-                    + "the exception message is:" + e.getMessage());
-        } finally {
-            JdbcUtils.close(rs);
-            JdbcUtils.close(stmt);
+            logger.error("[getTableSchema Exception] --> {}", e.getMessage());
         }
         return schemas;
     }

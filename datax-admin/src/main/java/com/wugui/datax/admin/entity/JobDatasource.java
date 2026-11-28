@@ -1,8 +1,8 @@
 package com.wugui.datax.admin.entity;
 
-import com.alibaba.fastjson.annotation.JSONField;
 import com.baomidou.mybatisplus.annotation.*;
 import com.baomidou.mybatisplus.spring.activerecord.Model;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.wugui.datax.admin.core.handler.AESEncryptHandler;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -60,7 +60,7 @@ public class JobDatasource extends Model<JobDatasource> {
     private String createBy;
 
     @TableField(fill = FieldFill.INSERT)
-    @JSONField(format = "yyyy/MM/dd")
+    @JsonFormat(pattern = "yyyy/MM/dd", timezone = "GMT+8")
     @Schema(description = "创建时间", hidden = true)
     private Date createDate;
 
@@ -69,7 +69,7 @@ public class JobDatasource extends Model<JobDatasource> {
     private String updateBy;
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
-    @JSONField(format = "yyyy/MM/dd")
+    @JsonFormat(pattern = "yyyy/MM/dd", timezone = "GMT+8")
     @Schema(description = "更新时间", hidden = true)
     private Date updateDate;
 

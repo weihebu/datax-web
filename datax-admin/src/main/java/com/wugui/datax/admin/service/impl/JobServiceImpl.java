@@ -421,41 +421,63 @@ public class JobServiceImpl implements JobService {
             return new ReturnT<>(ReturnT.FAIL_CODE, I18nUtil.getString("json_build_inconsistent_number_r_w_tables"));
         }
 
-        DataXJsonBuildDto jsonBuild = new DataXJsonBuildDto();
+        JobTemplate jobTemplate = jobTemplateMapper.loadById(dto.getTemplateId());
+        int tableCount = rdTables.size();
+        List<List<String>> readerColumnsList = new ArrayList<>(Collections.nCopies(tableCount, null));
+        List<List<String>> writerColumnsList = new ArrayList<>(Collections.nCopies(tableCount, null));
 
-        List<String> rColumns;
-        List<String> wColumns;
-        for (int i = 0; i < rdTables.size(); i++) {
-            rColumns = datasourceQueryService.getColumns(dto.getReaderDatasourceId(), rdTables.get(i));
-            wColumns = datasourceQueryService.getColumns(dto.getWriterDatasourceId(), wrTables.get(i));
+        if (tableCount > 1) {
+            try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+                List<java.util.concurrent.Future<?>> futures = new ArrayList<>(tableCount * 2);
+                for (int i = 0; i < tableCount; i++) {
+                    final int idx = i;
+                    futures.add(executor.submit(() -> {
+                        readerColumnsList.set(idx, datasourceQueryService.getColumns(dto.getReaderDatasourceId(), rdTables.get(idx)));
+                        return null;
+                    }));
+                    futures.add(executor.submit(() -> {
+                        writerColumnsList.set(idx, datasourceQueryService.getColumns(dto.getWriterDatasourceId(), wrTables.get(idx)));
+                        return null;
+                    }));
+                }
+                for (java.util.concurrent.Future<?> future : futures) {
+                    future.get();
+                }
+            } catch (java.util.concurrent.ExecutionException e) {
+                if (e.getCause() instanceof IOException ioe) {
+                    throw ioe;
+                }
+                throw new IOException("Batch metadata query failed: " + e.getCause().getMessage(), e.getCause());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Batch metadata query interrupted", e);
+            }
+        } else if (tableCount == 1) {
+            readerColumnsList.set(0, datasourceQueryService.getColumns(dto.getReaderDatasourceId(), rdTables.get(0)));
+            writerColumnsList.set(0, datasourceQueryService.getColumns(dto.getWriterDatasourceId(), wrTables.get(0)));
+        }
 
+        for (int i = 0; i < tableCount; i++) {
+            DataXJsonBuildDto jsonBuild = new DataXJsonBuildDto();
             jsonBuild.setReaderDatasourceId(dto.getReaderDatasourceId());
             jsonBuild.setWriterDatasourceId(dto.getWriterDatasourceId());
-
-            jsonBuild.setReaderColumns(rColumns);
-            jsonBuild.setWriterColumns(wColumns);
-
+            jsonBuild.setReaderColumns(readerColumnsList.get(i));
+            jsonBuild.setWriterColumns(writerColumnsList.get(i));
             jsonBuild.setRdbmsReader(dto.getRdbmsReader());
             jsonBuild.setRdbmsWriter(dto.getRdbmsWriter());
-
-            List<String> rdTable = new ArrayList<>();
-            rdTable.add(rdTables.get(i));
-            jsonBuild.setReaderTables(rdTable);
-
-            List<String> wdTable = new ArrayList<>();
-            wdTable.add(wrTables.get(i));
-            jsonBuild.setWriterTables(wdTable);
+            jsonBuild.setReaderTables(Collections.singletonList(rdTables.get(i)));
+            jsonBuild.setWriterTables(Collections.singletonList(wrTables.get(i)));
 
             String json = dataxJsonService.buildJobJson(jsonBuild);
 
-            JobTemplate jobTemplate = jobTemplateMapper.loadById(dto.getTemplateId());
             JobInfo jobInfo = new JobInfo();
             BeanUtils.copyProperties(jobTemplate, jobInfo);
             jobInfo.setJobJson(json);
             jobInfo.setJobDesc(rdTables.get(i));
-            jobInfo.setAddTime(new Date());
-            jobInfo.setUpdateTime(new Date());
-            jobInfo.setGlueUpdatetime(new Date());
+            Date now = new Date();
+            jobInfo.setAddTime(now);
+            jobInfo.setUpdateTime(now);
+            jobInfo.setGlueUpdatetime(now);
             jobInfoMapper.save(jobInfo);
         }
         return ReturnT.SUCCESS;

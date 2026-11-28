@@ -1,7 +1,5 @@
 package com.wugui.datax.executor.service.jobhandler;
 
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.IdUtil;
 import com.wugui.datatx.core.biz.model.HandleProcessCallbackParam;
 import com.wugui.datatx.core.biz.model.ReturnT;
 import com.wugui.datatx.core.biz.model.TriggerParam;
@@ -17,6 +15,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
 import java.util.concurrent.FutureTask;
 
 import static com.wugui.datax.executor.service.command.BuildCommand.buildDataXExecutorCmd;
@@ -86,8 +88,10 @@ public class ExecutorJobHandler extends IJobHandler {
                 errThread.interrupt();
             }
             //  删除临时文件
-            if (FileUtil.exist(tmpFilePath)) {
-                FileUtil.del(new File(tmpFilePath));
+            try {
+                Files.deleteIfExists(Path.of(tmpFilePath));
+            } catch (IOException e) {
+                JobLogger.log("JSON 临时文件删除异常：" + e.getMessage());
             }
         }
         if (exitValue == 0) {
@@ -105,14 +109,15 @@ public class ExecutorJobHandler extends IJobHandler {
         if (StringUtils.isNotEmpty(dataXHomePath)) {
             jsonPath = dataXHomePath + DEFAULT_JSON;
         }
-        if (!FileUtil.exist(jsonPath)) {
-            FileUtil.mkdir(jsonPath);
+        File dir = new File(jsonPath);
+        if (!dir.exists()) {
+            dir.mkdirs();
         }
-        tmpFilePath = jsonPath + "jobTmp-" + IdUtil.simpleUUID() + ".conf";
+        tmpFilePath = jsonPath + "jobTmp-" + UUID.randomUUID().toString().replace("-", "") + ".conf";
         // 根据json写入到临时本地文件
-        try (PrintWriter writer = new PrintWriter(tmpFilePath, "UTF-8")) {
+        try (PrintWriter writer = new PrintWriter(tmpFilePath, StandardCharsets.UTF_8)) {
             writer.println(jobJson);
-        } catch (FileNotFoundException | UnsupportedEncodingException e) {
+        } catch (IOException e) {
             JobLogger.log("JSON 临时文件写入异常：" + e.getMessage());
         }
         return tmpFilePath;

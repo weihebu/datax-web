@@ -25,32 +25,54 @@ public class PostgresqlDatabaseMeta extends BaseDatabaseMeta implements Database
 
     @Override
     public String getSQLQueryPrimaryKey() {
-        return "select column_name from information_schema.columns where table_schema='public' and table_name='tb_cis_patient_info' and is_identity = 'YES'";
+        return "SELECT a.attname FROM pg_index i " +
+                "JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) " +
+                "JOIN pg_class c ON c.oid = i.indrelid " +
+                "JOIN pg_namespace n ON n.oid = c.relnamespace " +
+                "WHERE i.indisprimary AND n.nspname = ? AND c.relname = ?";
     }
 
     @Override
     public String getSQLQueryTables() {
-        return "select relname as tabname from pg_class c \n" +
-                "where  relkind = 'r' and relname not like 'pg_%' and relname not like 'sql_%' group by relname order by relname limit 500";
+        return "SELECT c.relname AS tabname FROM pg_class c " +
+                "JOIN pg_namespace n ON n.oid = c.relnamespace " +
+                "WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') " +
+                "AND n.nspname NOT IN ('pg_catalog', 'information_schema') " +
+                "AND n.nspname NOT LIKE 'pg_toast%' " +
+                "AND c.relname NOT LIKE 'pg_%' AND c.relname NOT LIKE 'sql_%' " +
+                "ORDER BY c.relname LIMIT 500";
     }
 
 
     @Override
     public String getSQLQueryTables(String... tableSchema) {
-        return "SELECT concat_ws('.',\"table_schema\",\"table_name\") FROM information_schema.tables \n" +
-                "where (\"table_name\" not like 'pg_%' AND \"table_name\" not like 'sql_%') \n" +
-                "and table_type='BASE TABLE' and table_schema='" + tableSchema[0] + "'";
+        String safeSchema = tableSchema != null && tableSchema.length > 0 && tableSchema[0] != null
+                ? tableSchema[0].replace("'", "''")
+                : "public";
+        return "SELECT n.nspname || '.' || c.relname " +
+                "FROM pg_class c " +
+                "JOIN pg_namespace n ON n.oid = c.relnamespace " +
+                "WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') " +
+                "AND n.nspname = '" + safeSchema + "' " +
+                "AND c.relname NOT LIKE 'pg_%' AND c.relname NOT LIKE 'sql_%' " +
+                "ORDER BY c.relname";
     }
 
     @Override
     public String getSQLQueryTableSchema(String... args) {
-        return "select table_schema FROM information_schema.tables where \"table_name\" not like 'pg_%' or \"table_name\" not like 'sql_%' group by table_schema;";
+        return "SELECT nspname FROM pg_namespace " +
+                "WHERE nspname NOT LIKE 'pg_%' AND nspname <> 'information_schema' " +
+                "ORDER BY nspname";
     }
 
     @Override
     public String getSQLQueryColumns(String... args) {
-        return "SELECT a.attname as name \n" +
-                "FROM pg_class as c,pg_attribute as a where c.relname = ? and a.attrelid = c.oid and a.attnum>0";
+        return "SELECT a.attname AS name " +
+                "FROM pg_attribute a " +
+                "JOIN pg_class c ON a.attrelid = c.oid " +
+                "JOIN pg_namespace n ON c.relnamespace = n.oid " +
+                "WHERE n.nspname = ? AND c.relname = ? AND a.attnum > 0 AND NOT a.attisdropped " +
+                "ORDER BY a.attnum";
     }
 
     @Override
